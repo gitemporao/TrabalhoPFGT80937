@@ -2,37 +2,44 @@ module Main where
 
 import Model
 import Domain
+import Stats
 import DataFixtures
 
 main :: IO ()
 main = do
-    putStrLn "=== Sistema de Loja Online e Gestao de Stock (Fase 1) ==="
+    putStrLn "=== Sistema de Loja Online e Gestao de Stock (Fase 2) ==="
     putStrLn ""
 
-    putStrLn "1. Total de tipos de produtos registados:"
-    print (totalProdutos produtosExemplo)
+    putStrLn "--- 1. Pipelines e Estatisticas (HOF, map, filter, fold) ---"
+    putStrLn ("Produtos com stock disponivel: " ++ show (nomesEmStock produtosExemplo))
+    putStrLn ("Total de unidades em armazem: " ++ show (totalUnidadesStock produtosExemplo))
+    putStrLn ("Valor total do inventario: " ++ show (valorTotalInventario produtosExemplo) ++ " EUR")
+    putStrLn ("Faturacao de encomendas pagas/enviadas: " ++ show (totalVendasEfetuadas encomendasExemplo produtosExemplo) ++ " EUR")
 
-    putStrLn "\n2. Procurar produto com ID 102:"
-    print (procurarProduto 102 produtosExemplo)
+    putStrLn "\nTop 3 produtos mais caros:"
+    print (map prodNome (topProdutosCaros 3 produtosExemplo))
 
-    putStrLn "\n3. Procurar produto inexistente (ID 999):"
-    print (procurarProduto 999 produtosExemplo)
+    putStrLn "\nResumo por categoria (Categoria, Qtd Produtos, Valor Stock):"
+    print (resumoPorCategoria produtosExemplo)
 
-    putStrLn "\n4. Produtos da categoria Informatica:"
-    print (produtosPorCategoria Informatica produtosExemplo)
+    putStrLn "\n--- 2. Transformacao de dados com HOF (10% desconto em Informatica) ---"
+    let catalogoPromo = atualizarPrecosSe ((== Informatica) . prodCategoria) (descontoPercentual 10.0) produtosExemplo
+    print (produtosPorCategoria Informatica catalogoPromo)
 
-    putStrLn "\n5. Produtos com stock baixo (<= 3 unidades):"
-    print (produtosStockBaixo 3 produtosExemplo)
+    putStrLn "\n--- 3. Processamento de Encomendas com Either (Casos Normais e Erros) ---"
+    putStrLn "A processar Encomenda 1 (valida):"
+    case processarEncomenda encomenda1 produtosExemplo of
+        Right (novoStock, encPaga) -> do
+            putStrLn ("Estado atualizado: " ++ show (encEstado encPaga))
+            putStrLn ("Stock restante do Rato (101): " ++ show (fmap prodStock (procurarProduto 101 novoStock)))
+        Left err ->
+            putStrLn ("Erro: " ++ show err)
 
-    putStrLn "\n6. Calculo do total da Encomenda 1 (Joao Silva):"
-    let totalEnc1 = totalEncomenda encomenda1 produtosExemplo
-    putStrLn ("Total normal: " ++ show totalEnc1 ++ " EUR")
-    let totalComDesconto = aplicarDesconto 10.0 totalEnc1
-    putStrLn ("Total com 10% de desconto (>100 EUR): " ++ show totalComDesconto ++ " EUR")
+    putStrLn "\nA processar Encomenda sem stock suficiente (caso de erro):"
+    print (processarEncomenda encomendaSemStock produtosExemplo)
 
-    putStrLn "\n7. Calculo do total da Encomenda 2 (Maria Santos):"
-    let totalEnc2 = totalEncomenda encomenda2 produtosExemplo
-    putStrLn ("Total normal: " ++ show totalEnc2 ++ " EUR")
+    putStrLn "\nA processar Encomenda com produto inexistente (caso de erro):"
+    print (processarEncomenda encomendaProdutoInexistente produtosExemplo)
 
-    putStrLn "\n8. Produto mais caro do catalogo:"
-    print (produtoMaisCaro produtosExemplo)
+    putStrLn "\nA processar Encomenda vazia (caso de erro):"
+    print (processarEncomenda encomendaVazia produtosExemplo)

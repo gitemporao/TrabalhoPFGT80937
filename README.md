@@ -1,4 +1,4 @@
-# Trabalho Pratico de Programacao Funcional - Fase 1
+# Trabalho Pratico de Programacao Funcional - Fase 2
 
 ## Tema: Sistema de Loja Online e Gestao de Stock
 Aplicacao desenvolvida em Haskell para gestao de produtos, inventario/stock e processamento de encomendas.
@@ -11,56 +11,64 @@ Aplicacao desenvolvida em Haskell para gestao de produtos, inventario/stock e pr
 
 ---
 
-## 2. Descricao do Problema e Ambito
-O objetivo desta aplicacao e fornecer um nucleo funcional puro para:
-- Gerir o catalogo de produtos e niveis de stock em armazem;
-- Controlar artigos com rutura ou stock baixo;
-- Processar encomendas de clientes, calculando valores totais e aplicacao de campanhas de desconto;
-- Garantir a integridade dos dados atraves do sistema de tipos estatico do Haskell.
+## 2. Descricao do Problema e Evolucao
+O objetivo desta aplicacao e fornecer um nucleo funcional puro para gerir o catalogo de produtos, controlar niveis de stock em armazem, processar encomendas de clientes e gerar estatisticas de vendas.
+
+Na **Fase 1** foram definidos os tipos de dados base e as primeiras operacoes recursivas.  
+Na **Fase 2**, o projeto evoluiu para explorar mecanismos tipicos da programacao funcional em Haskell:
+- **Funcoes de Ordem Superior (HOF):** funcoes que recebem ou devolvem funcoes (`filtrarProdutos`, `aplicarAjustePreco`, `descontoPercentual`, `atualizarPrecosSe`, `ordenarPor`).
+- **Pipelines e Transformacao de Dados:** uso de `map`, `filter`, `foldl` e composicao funcional (`.`) no modulo `Stats.hs`.
+- **Tratamento Explicito de Erros:** uso de `Maybe` e `Either ErroLoja a` para validar produtos, abater stock e processar ou cancelar encomendas em seguranca.
+- **Separacao entre Logica e IO:** toda a logica de dominio e estatisticas reside nos modulos puros (`src/`), ficando `app/Main.hs` apenas responsavel por mostrar resultados.
 
 ---
 
-## 3. Modelação e Conceitos Funcionais Aplicados (Fase 1)
+## 3. Modulos do Projeto
 
-### Modelação de Dados (`src/Model.hs`)
-- **Tipos de dados algebricos (`data`):**
-  - `Categoria`: `Informatica | Roupa | Livros | Casa`
-  - `EstadoEncomenda`: `Pendente | Paga | Enviada`
-- **Registos (Records):**
-  - `Produto`: Identificador unico (`ProdutoId`), nome, categoria, preco e quantidade disponivel em stock.
-  - `ItemEncomenda`: Par composto pelo ID do produto e respetiva quantidade pedida.
-  - `Encomenda`: Identificador da encomenda, nome do cliente, lista de itens encomendados e estado da encomenda.
-- **Sinonimos de Tipos (`type`):**
-  - `type ProdutoId = Int`, `type Preco = Double`, `type Quantidade = Int`, etc.
+### `src/Model.hs`
+- **Tipos de dados algebricos:** `Categoria`, `EstadoEncomenda` (`Pendente | Paga | Enviada | Cancelada`) e `ErroLoja` (erros explicitos do dominio).
+- **Registos (Records):** `Produto`, `ItemEncomenda`, `Encomenda`.
+- **Sinonimos de Tipos:** `ProdutoId`, `Nome`, `Preco`, `Quantidade`, `EncomendaId`.
 
-### Núcleo Funcional e Recursão (`src/Domain.hs`)
-Todas as operacoes da Fase 1 foram implementadas atraves de funcoes puras, com assinaturas de tipo explicitas e recursao estrutural:
-- `adicionarProduto`: Adicao com atualizacao automatica se o ID ja existir;
-- `procurarProduto`: Pesquisa recursiva protegida com `Maybe` (evita falhas de execucao caso nao exista);
-- `produtosPorCategoria`: Filtragem recursiva de artigos por categoria;
-- `produtosStockBaixo`: Detecao recursiva de produtos com quantidade inferior ou igual a um limite de seguranca;
-- `atualizarStock`: Atualizacao da quantidade em armazem garantindo que nao fica negativo;
-- `totalEncomenda`: Calculo acumulado do valor dos itens de uma encomenda atraves de recursao;
-- `aplicarDesconto`: Regra de negocio simples de aplicacao de percentagem de desconto para valores superiores a 100 EUR;
-- `produtoMaisCaro`: Determinacao recursiva do elemento maximo do inventario.
+### `src/Domain.hs`
+- **Base recursiva (Fase 1):** `adicionarProduto`, `procurarProduto`, `produtosPorCategoria`, `produtosStockBaixo`, `totalProdutos`, `atualizarStock`, `totalEncomenda`, `aplicarDesconto`, `produtoMaisCaro`.
+- **Validacoes e erros com `Either` (Fase 2):**
+  - `validarProduto`: verifica nome nao vazio, preco positivo e stock nao negativo;
+  - `procurarProdutoOuErro`: devolve `Left (ProdutoNaoEncontrado pid)` se nao existir;
+  - `retirarStock`: valida quantidade e disponibilidade em stock (`Left StockInsuficiente`);
+  - `totalEncomendaSeguro`: calcula total garantindo que a encomenda nao esta vazia e todos os produtos existem;
+  - `processarEncomenda`: valida estado `Pendente`, abate o stock de todos os itens e atualiza o estado para `Paga`;
+  - `cancelarEncomenda`: impede o cancelamento de encomendas ja enviadas ou canceladas.
+
+### `src/Stats.hs`
+- **HOF e Pipelines (Fase 2):**
+  - `nomesEmStock`, `nomesAcessiveis`: pipelines com `map`, `filter` e `.`;
+  - `valorTotalInventario`, `valorInventarioCategoria`, `totalUnidadesStock`, `totalVendasEfetuadas`: agregacoes com `foldl`, `filter` e `map`;
+  - `atualizarPrecosSe` e `descontoPercentual`: aplicacao seletiva de funcoes de preco;
+  - `ordenarPor` e `topProdutosCaros`: ordenacao generica com comparador por parametro;
+  - `resumoPorCategoria`: resumo estatistico por categoria.
+
+### `src/DataFixtures.hs`
+- Dados de teste divididos entre **casos normais**, **casos limite** (ex: produto com stock `0`, descontos na fronteira de `100.0 EUR`) e **situacoes de erro** (encomenda sem stock, produto inexistente, encomenda vazia, produtos invalidos).
 
 ---
 
-## 4. Estrutura do Projeto
+## 4. Estrutura das Pastas
 
 ```text
 PF/
 ├── src/
-│   ├── Model.hs               -- Definicao dos tipos de dados e registos
-│   ├── Domain.hs              -- Nucleo funcional puro e funcoes recursivas
-│   └── DataFixtures.hs        -- Dados estaticos de exemplo para testes
+│   ├── Model.hs               -- Tipos de dados, registos e ErroLoja
+│   ├── Domain.hs              -- Regras de dominio, recursao e validacoes (Maybe/Either)
+│   ├── Stats.hs               -- HOFs, pipelines (map/filter/fold) e estatisticas
+│   └── DataFixtures.hs        -- Casos de teste normais, limite e de erro
 ├── app/
-│   └── Main.hs                -- Programa principal de demonstracao no terminal
+│   └── Main.hs                -- Camada de IO para demonstracao no terminal
 ├── test/
-│   └── Spec.hs                -- Testes unitarios simples com verificacao de resultados
+│   └── Spec.hs                -- Suite de testes unitarios (Fase 1 e Fase 2)
 ├── loja-online-stock.cabal    -- Configuracao do pacote Cabal
 ├── cabal.project              -- Projeto Cabal
-├── README.md                  -- Documentacao da Fase 1
+├── README.md                  -- Documentacao do projeto
 └── .gitignore                 -- Ficheiros temporarios ignorados
 ```
 
@@ -69,35 +77,30 @@ PF/
 ## 5. Como Compilar e Executar
 
 ### Utilizando o Cabal
-Para compilar e correr o programa de demonstracao:
+Executar a aplicacao de demonstracao:
 ```bash
 cabal run
 ```
 
-Para correr os testes da aplicacao:
+Executar a suite de testes:
 ```bash
-cabal test
+cabal test --test-show-details=direct
 ```
 
 ### Utilizando o GHCi (Terminal Interativo)
 ```bash
-ghci src/Model.hs src/Domain.hs src/DataFixtures.hs
+cabal repl
 ```
 
 Exemplos de testes interativos:
 ```haskell
--- Ver total de produtos
-totalProdutos produtosExemplo
+-- Pipeline de valor total do inventario
+valorTotalInventario produtosExemplo
 
--- Procurar um produto
-procurarProduto 101 produtosExemplo
+-- Aplicar 20% de desconto apenas a categoria Livros
+atualizarPrecosSe ((== Livros) . prodCategoria) (descontoPercentual 20.0) produtosExemplo
 
--- Ver produtos com stock critico (<= 2 unidades)
-produtosStockBaixo 2 produtosExemplo
-
--- Ver custo da encomenda 1
-totalEncomenda encomenda1 produtosExemplo
-
--- Ver o produto mais caro
-produtoMaisCaro produtosExemplo
+-- Processar encomenda valida vs erro de stock
+processarEncomenda encomenda1 produtosExemplo
+processarEncomenda encomendaSemStock produtosExemplo
 ```

@@ -2,58 +2,86 @@ module Main where
 
 import Model
 import Domain
+import Stats
 import DataFixtures
+
+verificar :: String -> Bool -> IO ()
+verificar nomeTeste condicao =
+    if condicao
+        then putStrLn ("[OK] " ++ nomeTeste)
+        else putStrLn ("[ERRO] " ++ nomeTeste)
 
 main :: IO ()
 main = do
-    putStrLn "A correr testes da Fase 1..."
+    putStrLn "=== Testes da Fase 1 e Fase 2 ==="
 
-    -- Teste contagem de produtos
-    if totalProdutos produtosExemplo == 5
-        then putStrLn "[OK] Contagem de produtos"
-        else putStrLn "[ERRO] Contagem de produtos"
+    -- Casos normais (Fase 1)
+    verificar "Contagem de produtos" (totalProdutos produtosExemplo == 6)
+    verificar "Procura de produto existente"
+        (fmap prodNome (procurarProduto 101 produtosExemplo) == Just "Rato Sem Fios")
+    verificar "Filtragem por categoria Informatica"
+        (totalProdutos (produtosPorCategoria Informatica produtosExemplo) == 3)
+    verificar "Calculo do total da encomenda 1"
+        (abs (totalEncomenda encomenda1 produtosExemplo - 130.0) < 0.001)
+    verificar "Aplicacao de desconto (>= 100 EUR)"
+        (abs (aplicarDesconto 10.0 130.0 - 117.0) < 0.001)
 
-    -- Teste procura de produto
-    case procurarProduto 101 produtosExemplo of
-        Just p  -> if prodNome p == "Rato Sem Fios"
-                       then putStrLn "[OK] Procura de produto existente"
-                       else putStrLn "[ERRO] Nome do produto incorreto"
-        Nothing -> putStrLn "[ERRO] Nao encontrou produto 101"
+    -- Casos limite (Fase 1 + Fase 2)
+    verificar "Desconto exatamente nos 100.0 EUR"
+        (abs (aplicarDesconto 10.0 100.0 - 90.0) < 0.001)
+    verificar "Sem desconto abaixo de 100.0 EUR (99.9)"
+        (abs (aplicarDesconto 10.0 99.9 - 99.9) < 0.001)
+    verificar "Produto mais caro de lista vazia da Nothing"
+        (produtoMaisCaro [] == Nothing)
+    verificar "Nomes em stock exclui produto com stock 0"
+        (length (nomesEmStock produtosExemplo) == 5)
 
-    -- Teste procura de produto inexistente
-    if procurarProduto 999 produtosExemplo == Nothing
-        then putStrLn "[OK] Procura de produto inexistente devolve Nothing"
-        else putStrLn "[ERRO] Devia ter retornado Nothing"
+    -- HOF e Pipelines (Fase 2)
+    verificar "Valor total do inventario"
+        -- 25*15 + 80*5 + 30*2 + 22.5*12 + 35*1 + 150*0 = 375 + 400 + 60 + 270 + 35 = 1140.0
+        (abs (valorTotalInventario produtosExemplo - 1140.0) < 0.001)
+    verificar "Total de unidades em stock"
+        (totalUnidadesStock produtosExemplo == 35)
+    verificar "Faturacao de encomendas pagas/enviadas (45 + 30 = 75)"
+        (abs (totalVendasEfetuadas encomendasExemplo produtosExemplo - 75.0) < 0.001)
+    verificar "Top 2 produtos mais caros comeca no Monitor (150.0)"
+        (map prodId (topProdutosCaros 2 produtosExemplo) == [106, 102])
+    verificar "Aplicar promocao de 20% na categoria Livros"
+        (let promo = atualizarPrecosSe ((== Livros) . prodCategoria) (descontoPercentual 20.0) produtosExemplo
+         in fmap prodPreco (procurarProduto 104 promo) == Just 18.0)
 
-    -- Teste de filtragem por categoria
-    let informatica = produtosPorCategoria Informatica produtosExemplo
-    if totalProdutos informatica == 2
-        then putStrLn "[OK] Filtragem por categoria"
-        else putStrLn "[ERRO] Erro na filtragem de informatica"
+    -- Tratamento de erros com Either (Fase 2)
+    verificar "Validar produto valido"
+        (let pValido = Produto 101 "Rato Sem Fios" Informatica 25.0 15
+         in validarProduto pValido == Right pValido)
+    verificar "Validar produto com nome vazio falha"
+        (validarProduto produtoNomeVazio == Left NomeVazio)
+    verificar "Validar produto com preco negativo falha"
+        (validarProduto produtoPrecoInvalido == Left (PrecoInvalido (-5.0)))
+    verificar "Validar produto com stock negativo falha"
+        (validarProduto produtoStockNegativo == Left (QuantidadeInvalida (-2)))
 
-    -- Teste de deteção de stock baixo (<= 2 unidades: Candeeiro com 1 e Camisola com 2)
-    let stockCritico = produtosStockBaixo 2 produtosExemplo
-    if totalProdutos stockCritico == 2
-        then putStrLn "[OK] Identificacao de stock baixo"
-        else putStrLn "[ERRO] Erro na contagem de stock baixo"
+    verificar "Processar encomenda valida abate stock e muda estado para Paga"
+        (case processarEncomenda encomenda1 produtosExemplo of
+            Right (prodsNovos, encAtual) ->
+                encEstado encAtual == Paga &&
+                fmap prodStock (procurarProduto 101 prodsNovos) == Just 13 &&
+                fmap prodStock (procurarProduto 102 prodsNovos) == Just 4
+            Left _ -> False)
 
-    -- Teste de total da encomenda 1 (2 * 25.0 + 1 * 80.0 = 130.0)
-    let t1 = totalEncomenda encomenda1 produtosExemplo
-    if abs (t1 - 130.0) < 0.001
-        then putStrLn "[OK] Calculo do total da encomenda 1"
-        else putStrLn "[ERRO] Total da encomenda 1 calculado incorretamente"
+    verificar "Processar encomenda sem stock suficiente devolve Left StockInsuficiente"
+        (processarEncomenda encomendaSemStock produtosExemplo == Left (StockInsuficiente 105 3 1))
 
-    -- Teste do desconto (130 - 10% = 117.0)
-    let comDesc = aplicarDesconto 10.0 t1
-    if abs (comDesc - 117.0) < 0.001
-        then putStrLn "[OK] Aplicacao de desconto"
-        else putStrLn "[ERRO] Erro no desconto"
+    verificar "Processar encomenda com produto inexistente devolve Left ProdutoNaoEncontrado"
+        (processarEncomenda encomendaProdutoInexistente produtosExemplo == Left (ProdutoNaoEncontrado 999))
 
-    -- Teste de produto mais caro (Teclado Mecanico a 80.0)
-    case produtoMaisCaro produtosExemplo of
-        Just p  -> if prodPreco p == 80.0
-                       then putStrLn "[OK] Detecao do produto mais caro"
-                       else putStrLn "[ERRO] Preco do mais caro errado"
-        Nothing -> putStrLn "[ERRO] Falha ao encontrar o mais caro"
+    verificar "Processar encomenda vazia devolve Left EncomendaVazia"
+        (processarEncomenda encomendaVazia produtosExemplo == Left EncomendaVazia)
 
-    putStrLn "Todos os testes terminados!"
+    verificar "Processar encomenda ja Paga devolve Left EstadoInvalido"
+        (processarEncomenda encomenda2 produtosExemplo == Left (EstadoInvalido Paga))
+
+    verificar "Cancelar encomenda ja Enviada devolve Left EstadoInvalido"
+        (cancelarEncomenda encomenda3 == Left (EstadoInvalido Enviada))
+
+    putStrLn "Testes concluidos!"

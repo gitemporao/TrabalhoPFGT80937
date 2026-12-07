@@ -35,6 +35,7 @@ data EstadoEncomenda
     = Pendente
     | Paga
     | Enviada
+    | Cancelada
     deriving (Show, Eq)
 
 -- Representacao de uma encomenda feita por um cliente
@@ -44,3 +45,14 @@ data Encomenda = Encomenda
     , encItens   :: [ItemEncomenda]
     , encEstado  :: EstadoEncomenda
     } deriving (Show, Eq)
+
+-- Erros explicitos do dominio para usar com Either
+data ErroLoja
+    = ProdutoNaoEncontrado ProdutoId
+    | StockInsuficiente ProdutoId Quantidade Quantidade  -- id, pedido, disponivel
+    | QuantidadeInvalida Quantidade
+    | PrecoInvalido Preco
+    | NomeVazio
+    | EncomendaVazia
+    | EstadoInvalido EstadoEncomenda
+    deriving (Show, Eq)
