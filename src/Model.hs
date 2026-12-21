@@ -13,7 +13,7 @@ data Categoria
     | Roupa
     | Livros
     | Casa
-    deriving (Show, Eq)
+    deriving (Show, Eq, Enum, Bounded)
 
 -- Representacao de um produto em catalogo/armazem
 data Produto = Produto

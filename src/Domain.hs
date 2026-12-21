@@ -1,5 +1,6 @@
 module Domain where
 
+import Control.Monad (foldM)
 import Model
 
 -- ============================================================================
@@ -118,46 +119,35 @@ retirarStock pid qtd (p:resto)
         if prodStock p >= qtd
             then Right (p { prodStock = prodStock p - qtd } : resto)
             else Left (StockInsuficiente pid qtd (prodStock p))
-    | otherwise =
-        case retirarStock pid qtd resto of
-            Left err         -> Left err
-            Right restoAtual -> Right (p : restoAtual)
+    | otherwise = fmap (p :) (retirarStock pid qtd resto)
 
 -- Calcula o total de uma encomenda validando que nao esta vazia e que todos os produtos existem
+-- (traverse valida cada item em sequencia e para no primeiro erro)
 totalEncomendaSeguro :: Encomenda -> [Produto] -> Either ErroLoja Double
 totalEncomendaSeguro enc prods
     | null (encItens enc) = Left EncomendaVazia
-    | otherwise           = somarSeguro (encItens enc)
+    | otherwise           = fmap sum (traverse valorItemSeguro (encItens enc))
   where
-    somarSeguro [] = Right 0.0
-    somarSeguro (item:resto)
+    valorItemSeguro item
         | itemQtd item <= 0 = Left (QuantidadeInvalida (itemQtd item))
-        | otherwise =
-            case procurarProdutoOuErro (itemProdId item) prods of
-                Left err -> Left err
-                Right p  ->
-                    case somarSeguro resto of
-                        Left err2   -> Left err2
-                        Right total -> Right (prodPreco p * fromIntegral (itemQtd item) + total)
+        | otherwise = do
+            p <- procurarProdutoOuErro (itemProdId item) prods
+            return (prodPreco p * fromIntegral (itemQtd item))
 
 -- Processa todos os itens de uma encomenda e abate o stock respetivo
+-- (foldM encadeia retirarStock no monad Either, parando no primeiro erro)
 processarItens :: [ItemEncomenda] -> [Produto] -> Either ErroLoja [Produto]
-processarItens [] prods = Right prods
-processarItens (item:resto) prods =
-    case retirarStock (itemProdId item) (itemQtd item) prods of
-        Left err         -> Left err
-        Right prodsAtual -> processarItens resto prodsAtual
+processarItens itens prods =
+    foldM (\stock item -> retirarStock (itemProdId item) (itemQtd item) stock) prods itens
 
 -- Processa uma encomenda pendente: valida estado, abate stock e marca como Paga
 processarEncomenda :: Encomenda -> [Produto] -> Either ErroLoja ([Produto], Encomenda)
 processarEncomenda enc prods
     | encEstado enc /= Pendente = Left (EstadoInvalido (encEstado enc))
     | null (encItens enc)       = Left EncomendaVazia
-    | otherwise =
-        case processarItens (encItens enc) prods of
-            Left err         -> Left err
-            Right prodsNovos -> Right (prodsNovos, enc { encEstado = Paga })
-
+    | otherwise = do
+        prodsNovos <- processarItens (encItens enc) prods
+        return (prodsNovos, enc { encEstado = Paga })
 -- Cancela uma encomenda (apenas se ainda nao tiver sido enviada ou cancelada)
 cancelarEncomenda :: Encomenda -> Either ErroLoja Encomenda
 cancelarEncomenda enc

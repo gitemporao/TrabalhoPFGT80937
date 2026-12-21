@@ -81,9 +81,10 @@ topProdutosCaros n =
     take n . ordenarPor (\a b -> prodPreco a >= prodPreco b)
 
 -- Resumo por categoria: (Categoria, numero de produtos, valor total em stock)
+-- Percorre todas as categorias via Enum/Bounded, sem as listar a mao
 resumoPorCategoria :: [Produto] -> [(Categoria, Int, Double)]
 resumoPorCategoria prods =
-    map resumoCat [Informatica, Roupa, Livros, Casa]
+    map resumoCat [minBound .. maxBound]
   where
     resumoCat cat =
         let daCat = filter ((== cat) . prodCategoria) prods
