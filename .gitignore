@@ -9,3 +9,6 @@ dist-newstyle/
 Thumbs.db
 .vs/
 
+
+# Relatorio gerado pelo comando exportar
+data/relatorio.txt

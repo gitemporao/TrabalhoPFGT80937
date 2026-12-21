@@ -1,8 +1,8 @@
 cabal-version:      2.4
 name:               loja-online-stock
-version:            0.2.0.0
+version:            1.0.0.0
 synopsis:           Sistema de Loja Online e Gestao de Stock em Haskell
-description:        Trabalho Pratico Semestral de Programacao Funcional (Fase 2).
+description:        Trabalho Pratico Semestral de Programacao Funcional (Fase 3 - versao final).
 author:             Guilherme Temporao
 category:           Education
 build-type:         Simple
@@ -12,6 +12,10 @@ library
                     , Domain
                     , Stats
                     , DataFixtures
+                    , Parsing
+                    , Relatorios
+                    , Comandos
+                    , Persistencia
     hs-source-dirs:   src
     default-language: Haskell2010
     build-depends:    base >= 4.14 && < 5.0
@@ -31,5 +35,6 @@ test-suite loja-test
     hs-source-dirs:   test
     default-language: Haskell2010
     build-depends:    base >= 4.14 && < 5.0
+                    , directory
                     , loja-online-stock
     ghc-options:      -Wall

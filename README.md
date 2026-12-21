@@ -1,107 +1,167 @@
-# Trabalho Pratico de Programacao Funcional - Fase 2
+# Loja Online e Gestao de Stock — Trabalho Pratico de Programacao Funcional (Fase 3, versao final)
 
-## Tema: Sistema de Loja Online e Gestao de Stock
-Aplicacao desenvolvida em Haskell para gestao de produtos, inventario/stock e processamento de encomendas.
-
----
-
-## 1. Identificacao do Grupo
-- **Aluno:** Guilherme Temporao (Al80937)
-- **Repositorio GitHub:** [https://github.com/gitemporao/TrabalhoPFGT80937](https://github.com/gitemporao/TrabalhoPFGT80937)
-
----
-
-## 2. Descricao do Problema e Evolucao
-O objetivo desta aplicacao e fornecer um nucleo funcional puro para gerir o catalogo de produtos, controlar niveis de stock em armazem, processar encomendas de clientes e gerar estatisticas de vendas.
-
-Na **Fase 1** foram definidos os tipos de dados base e as primeiras operacoes recursivas.  
-Na **Fase 2**, o projeto evoluiu para explorar mecanismos tipicos da programacao funcional em Haskell:
-- **Funcoes de Ordem Superior (HOF):** funcoes que recebem ou devolvem funcoes (`filtrarProdutos`, `aplicarAjustePreco`, `descontoPercentual`, `atualizarPrecosSe`, `ordenarPor`).
-- **Pipelines e Transformacao de Dados:** uso de `map`, `filter`, `foldl` e composicao funcional (`.`) no modulo `Stats.hs`.
-- **Tratamento Explicito de Erros:** uso de `Maybe` e `Either ErroLoja a` para validar produtos, abater stock e processar ou cancelar encomendas em seguranca, encadeando operacoes com notacao `do`, `traverse` e `foldM` (o primeiro erro interrompe o processamento).
-- **Separacao entre Logica e IO:** toda a logica de dominio e estatisticas reside nos modulos puros (`src/`), ficando `app/Main.hs` apenas responsavel por mostrar resultados.
-
----
-
-## 3. Modulos do Projeto
-
-### `src/Model.hs`
-- **Tipos de dados algebricos:** `Categoria` (deriva `Enum` e `Bounded`, permitindo percorrer todas as categorias com `[minBound .. maxBound]`), `EstadoEncomenda` (`Pendente | Paga | Enviada | Cancelada`) e `ErroLoja` (erros explicitos do dominio).
-- **Registos (Records):** `Produto`, `ItemEncomenda`, `Encomenda`.
-- **Sinonimos de Tipos:** `ProdutoId`, `Nome`, `Preco`, `Quantidade`, `EncomendaId`.
-
-### `src/Domain.hs`
-- **Base recursiva (Fase 1):** `adicionarProduto`, `procurarProduto`, `produtosPorCategoria`, `produtosStockBaixo`, `totalProdutos`, `atualizarStock`, `totalEncomenda`, `aplicarDesconto`, `produtoMaisCaro`.
-- **Validacoes e erros com `Either` (Fase 2):**
-  - `validarProduto`: verifica nome nao vazio, preco positivo e stock nao negativo;
-  - `procurarProdutoOuErro`: devolve `Left (ProdutoNaoEncontrado pid)` se nao existir;
-  - `retirarStock`: valida quantidade e disponibilidade em stock (`Left StockInsuficiente`);
-  - `totalEncomendaSeguro`: calcula total garantindo que a encomenda nao esta vazia e todos os produtos existem;
-  - `processarEncomenda`: valida estado `Pendente`, abate o stock de todos os itens e atualiza o estado para `Paga`;
-  - `cancelarEncomenda`: impede o cancelamento de encomendas ja enviadas ou canceladas.
-
-### `src/Stats.hs`
-- **HOF e Pipelines (Fase 2):**
-  - `nomesEmStock`, `nomesAcessiveis`: pipelines com `map`, `filter` e `.`;
-  - `valorTotalInventario`, `valorInventarioCategoria`, `totalUnidadesStock`, `totalVendasEfetuadas`: agregacoes com `foldl`, `filter` e `map`;
-  - `atualizarPrecosSe` e `descontoPercentual`: aplicacao seletiva de funcoes de preco;
-  - `ordenarPor` e `topProdutosCaros`: ordenacao generica com comparador por parametro;
-  - `resumoPorCategoria`: resumo estatistico por categoria.
-
-### `src/DataFixtures.hs`
-- Dados de teste divididos entre **casos normais**, **casos limite** (ex: produto com stock `0`, descontos na fronteira de `100.0 EUR`) e **situacoes de erro** (encomenda sem stock, produto inexistente, encomenda vazia, produtos invalidos).
-
----
-
-## 4. Estrutura das Pastas
+Aplicacao de terminal, escrita em Haskell, para gerir o catalogo de uma loja online, o stock em armazem e o
+ciclo de vida das encomendas (criar, pagar, enviar, cancelar). Os dados sao lidos de ficheiros de texto,
+validados, processados por um nucleo funcional puro e gravados de volta em ficheiro, juntamente com um
+relatorio de inventario e vendas.
 
 ```text
-TrabalhoPFGT80937/
-├── src/
-│   ├── Model.hs               -- Tipos de dados, registos e ErroLoja
-│   ├── Domain.hs              -- Regras de dominio, recursao e validacoes (Maybe/Either)
-│   ├── Stats.hs               -- HOFs, pipelines (map/filter/fold) e estatisticas
-│   └── DataFixtures.hs        -- Casos de teste normais, limite e de erro
-├── app/
-│   └── Main.hs                -- Camada de IO para demonstracao no terminal
-├── test/
-│   └── Spec.hs                -- Suite de testes unitarios (Fase 1 e Fase 2)
-├── loja-online-stock.cabal    -- Configuracao do pacote Cabal
-├── cabal.project              -- Projeto Cabal
-├── README.md                  -- Documentacao do projeto
-└── .gitignore                 -- Ficheiros temporarios ignorados
+ficheiros .csv -> Parsing (validacao) -> nucleo funcional puro -> Relatorios -> terminal / ficheiros
 ```
+
+- **Aluno:** Guilherme Temporao (Al80937)
+- **Repositorio:** <https://github.com/gitemporao/TrabalhoPFGT80937>
+- **Relatorio final:** [`docs/relatorio.pdf`](docs/relatorio.pdf) (fonte em [`docs/relatorio.md`](docs/relatorio.md))
+- **Apoio a apresentacao:** [`docs/apresentacao.pdf`](docs/apresentacao.pdf) e guiao de demonstracao [`docs/demo.txt`](docs/demo.txt)
 
 ---
 
-## 5. Como Compilar e Executar
+## 1. Requisitos
 
-### Utilizando o Cabal
-Executar a aplicacao de demonstracao:
+- GHC >= 8.10 e `cabal-install` >= 3.0 (testado com GHC 9.4.7 e cabal 3.8).
+- Sem dependencias externas: a biblioteca e a aplicacao usam apenas `base`; os testes usam tambem
+  `directory`, que vem incluido com o GHC.
+
+## 2. Compilar, executar e testar
+
+Na pasta do projeto:
+
 ```bash
-cabal run
+cabal build
 ```
 
-Executar a suite de testes:
+```bash
+cabal run loja-online-stock
+```
+
+Por omissao a aplicacao le os dados da pasta `data/`. Pode indicar outra pasta como argumento:
+
+```bash
+cabal run loja-online-stock -- data/exemplo-erros
+```
+
+Executar a demonstracao completa de forma automatica (os comandos sao lidos de um ficheiro):
+
+```bash
+cabal run -v0 loja-online-stock -- data < docs/demo.txt
+```
+
+> O guiao termina com `guardar`, que regrava `data/produtos.csv` e `data/encomendas.csv`.
+> Para repor os dados originais depois da demonstracao: `git checkout -- data/`.
+
+Correr os testes (62 testes; o programa termina com erro se algum falhar):
+
 ```bash
 cabal test --test-show-details=direct
 ```
-A suite mostra `[OK]`/`[ERRO]` para cada teste e termina com codigo de saida diferente de zero se algum teste falhar, pelo que `cabal test` reporta corretamente as falhas.
 
-### Utilizando o GHCi (Terminal Interativo)
+Explorar as funcoes no GHCi:
+
 ```bash
 cabal repl
 ```
 
-Exemplos de testes interativos:
-```haskell
--- Pipeline de valor total do inventario
-valorTotalInventario produtosExemplo
+## 3. Utilizacao
 
--- Aplicar 20% de desconto apenas a categoria Livros
-atualizarPrecosSe ((== Livros) . prodCategoria) (descontoPercentual 20.0) produtosExemplo
+Ao arrancar, a aplicacao carrega `produtos.csv` e `encomendas.csv`, mostra avisos para as linhas invalidas
+(que sao ignoradas, sem impedir a leitura das restantes) e apresenta a linha de comandos `loja>`.
 
--- Processar encomenda valida vs erro de stock
-processarEncomenda encomenda1 produtosExemplo
-processarEncomenda encomendaSemStock produtosExemplo
+| Comando | Descricao |
+|---|---|
+| `produtos` | Lista todos os produtos |
+| `produto <id>` | Mostra um produto |
+| `categoria <categoria>` | Produtos de uma categoria (`Informatica`, `Roupa`, `Livros`, `Casa`) |
+| `stock-baixo <n>` | Produtos com stock menor ou igual a `n` |
+| `adicionar <id;nome;cat;preco;stock>` | Adiciona um produto (com validacao) |
+| `repor <id> <qtd>` | Repoe stock de um produto |
+| `promocao <categoria> <perc>` | Aplica um desconto de `perc`% a uma categoria |
+| `encomendas` | Lista as encomendas com o respetivo total |
+| `encomenda <cliente>;<101x2,102x1>` | Cria uma encomenda pendente |
+| `processar <id>` | Paga a encomenda e abate o stock (falha se nao houver stock) |
+| `enviar <id>` | Marca como enviada uma encomenda paga |
+| `cancelar <id>` | Cancela a encomenda; se ja estava paga, devolve o stock |
+| `relatorio` | Mostra o relatorio completo |
+| `exportar` | Grava o relatorio em `<pasta>/relatorio.txt` |
+| `guardar` | Grava produtos e encomendas nos ficheiros |
+| `sair` / `sair!` | Termina (`sair` recusa se houver alteracoes por guardar; `sair!` descarta-as) |
+
+Os nomes dos comandos, categorias e estados nao distinguem maiusculas de minusculas.
+
+Exemplo:
+
+```text
+loja> processar 1
+Encomenda 1 paga (130.00 EUR). Stock atualizado.
+
+loja> processar 4
+Erro: stock insuficiente do produto 105 (pedido 3, disponivel 1)
 ```
+
+## 4. Formato dos ficheiros
+
+Texto simples, um registo por linha, campos separados por `;`. Linhas vazias e linhas comecadas por `#` sao
+ignoradas.
+
+`data/produtos.csv` — `id;nome;categoria;preco;stock`
+
+```text
+# id;nome;categoria;preco;stock
+101;Rato Sem Fios;Informatica;25.0;15
+```
+
+`data/encomendas.csv` — `id;cliente;estado;itens`, com os itens no formato `idProdutoxQuantidade` separados
+por virgulas:
+
+```text
+# id;cliente;estado;itens
+1;Joao Silva;Pendente;101x2,102x1
+```
+
+A pasta `data/exemplo-erros/` contem ficheiros com erros propositados (preco nao numerico, categoria e estado
+desconhecidos, campos em falta, nome vazio, preco negativo, id repetido, quantidade 0) para demonstrar o
+tratamento seguro dos dados externos.
+
+## 5. Arquitetura e modulos
+
+| Modulo | Responsabilidade | Puro? |
+|---|---|---|
+| `src/Model.hs` | Tipos do dominio: `Produto`, `Encomenda`, `Loja`, `Categoria`, `EstadoEncomenda`, erros `ErroLoja`, `ErroParsing`, `ErroLinha` | Sim |
+| `src/Domain.hs` | Regras de negocio: pesquisa, stock, encomendas, validacoes com `Maybe`/`Either` | Sim |
+| `src/Stats.hs` | Funcoes de ordem superior, pipelines (`map`/`filter`/folds) e estatisticas | Sim |
+| `src/Parsing.hs` | Leitura segura de texto para dados (com numero da linha nos erros) e escrita inversa | Sim |
+| `src/Relatorios.hs` | Formatacao de tabelas, relatorio global e mensagens de erro | Sim |
+| `src/Comandos.hs` | Interpretacao dos comandos do utilizador e execucao pura sobre a `Loja` | Sim |
+| `src/Persistencia.hs` | Leitura e escrita dos ficheiros, com captura de erros de IO | IO |
+| `src/DataFixtures.hs` | Dados de exemplo usados nos testes e no GHCi | Sim |
+| `app/Main.hs` | Ciclo de comandos no terminal (unico ponto de interacao com o utilizador) | IO |
+| `test/Spec.hs` | 62 testes: Fases 1 e 2, parsing, comandos, relatorios e ficheiros | IO |
+
+Toda a logica esta em funcoes puras; o IO limita-se a `Persistencia` (ficheiros) e `Main` (terminal).
+
+## 6. Estrutura das pastas
+
+```text
+TrabalhoPFGT80937/
+├── app/Main.hs                 -- ciclo de comandos (IO)
+├── src/                        -- nucleo funcional e persistencia
+│   ├── Model.hs  Domain.hs  Stats.hs  Parsing.hs
+│   ├── Relatorios.hs  Comandos.hs  Persistencia.hs  DataFixtures.hs
+├── test/Spec.hs                -- suite de testes
+├── data/                       -- dados da loja
+│   ├── produtos.csv  encomendas.csv
+│   └── exemplo-erros/          -- ficheiros com erros propositados
+├── docs/
+│   ├── relatorio.pdf / .md     -- relatorio final
+│   ├── apresentacao.pdf / .md  -- diapositivos de apoio a apresentacao
+│   └── demo.txt                -- guiao de comandos para a demonstracao
+├── loja-online-stock.cabal
+├── cabal.project
+└── README.md
+```
+
+## 7. Evolucao por fases
+
+- **Fase 1:** tipos de dados, registos e funcoes recursivas sobre o catalogo e as encomendas.
+- **Fase 2:** funcoes de ordem superior, pipelines, estatisticas e tratamento de erros com `Maybe`/`Either`.
+- **Fase 3:** leitura e escrita de ficheiros, parsing e validacao de dados externos, linha de comandos,
+  relatorios, ciclo de vida completo das encomendas, testes de integracao e documentacao final.
