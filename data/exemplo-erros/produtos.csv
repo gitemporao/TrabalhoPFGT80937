@@ -1,0 +1,9 @@
+# Ficheiro com erros propositados para demonstrar o parsing seguro
+101;Rato Sem Fios;Informatica;25.0;15
+102;Teclado;Informatica;oitenta;5
+103;Camisola;Sapatos;30.0;2
+104;Livro;Livros;22.5
+105;;Casa;35.0;1
+106;Monitor;Informatica;-150.0;3
+101;Rato Repetido;Informatica;20.0;1
+107;Calcas Ganga;Roupa;45.0;8

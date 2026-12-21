@@ -1,0 +1,24 @@
+ajuda
+produtos
+categoria livros
+stock-baixo 2
+produto 999
+encomendas
+processar 1
+processar 4
+processar 2
+enviar 2
+cancelar 3
+encomenda Rita Lopes;104x1,108x2
+encomenda Rui Alves;999x1
+processar 5
+adicionar 109;Mochila Portatil;Casa;29.99;6
+adicionar 109;Duplicado;Casa;10.0;1
+adicionar 110;Erro;Brinquedos;10.0;1
+repor 106 10
+promocao informatica 10
+relatorio
+exportar
+sair
+guardar
+sair

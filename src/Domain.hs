@@ -154,3 +154,69 @@ cancelarEncomenda enc
     | encEstado enc == Enviada   = Left (EstadoInvalido Enviada)
     | encEstado enc == Cancelada = Left (EstadoInvalido Cancelada)
     | otherwise                  = Right (enc { encEstado = Cancelada })
+
+
+-- ============================================================================
+-- Fase 3: Operacoes de alto nivel usadas pela aplicacao
+-- ============================================================================
+
+-- Insere um produto novo no catalogo, validando-o e rejeitando ids repetidos
+inserirProdutoNovo :: Produto -> [Produto] -> Either ErroLoja [Produto]
+inserirProdutoNovo novo prods = do
+    p <- validarProduto novo
+    case procurarProduto (prodId p) prods of
+        Just _  -> Left (ProdutoDuplicado (prodId p))
+        Nothing -> Right (prods ++ [p])
+
+-- Repoe stock de um produto existente (a quantidade tem de ser positiva)
+reporStock :: ProdutoId -> Quantidade -> [Produto] -> Either ErroLoja [Produto]
+reporStock pid qtd prods
+    | qtd <= 0  = Left (QuantidadeInvalida qtd)
+    | otherwise = do
+        _ <- procurarProdutoOuErro pid prods
+        return (atualizarStock pid qtd prods)
+
+-- Devolve ao stock as unidades de uma lista de itens (usado ao cancelar encomendas pagas)
+devolverStock :: [ItemEncomenda] -> [Produto] -> [Produto]
+devolverStock itens prods =
+    foldr (\item -> atualizarStock (itemProdId item) (itemQtd item)) prods itens
+
+-- Procura uma encomenda pelo id, com erro explicito se nao existir
+procurarEncomenda :: EncomendaId -> [Encomenda] -> Either ErroLoja Encomenda
+procurarEncomenda eid encs =
+    case filter ((== eid) . encId) encs of
+        (e:_) -> Right e
+        []    -> Left (EncomendaNaoEncontrada eid)
+
+-- Substitui uma encomenda (identificada pelo id) pela sua versao atualizada
+substituirEncomenda :: Encomenda -> [Encomenda] -> [Encomenda]
+substituirEncomenda nova =
+    map (\e -> if encId e == encId nova then nova else e)
+
+-- Proximo id livre para uma nova encomenda
+proximoIdEncomenda :: [Encomenda] -> EncomendaId
+proximoIdEncomenda = (+ 1) . foldr (max . encId) 0
+
+-- Cria uma encomenda pendente, validando cliente, itens e existencia dos produtos
+criarEncomenda :: EncomendaId -> Nome -> [ItemEncomenda] -> [Produto] -> Either ErroLoja Encomenda
+criarEncomenda eid cliente itens prods
+    | null cliente = Left NomeVazio
+    | otherwise = do
+        let enc = Encomenda eid cliente itens Pendente
+        _ <- totalEncomendaSeguro enc prods
+        return enc
+
+-- Marca como Enviada uma encomenda que ja esteja Paga
+enviarEncomenda :: Encomenda -> Either ErroLoja Encomenda
+enviarEncomenda enc
+    | encEstado enc == Paga = Right (enc { encEstado = Enviada })
+    | otherwise             = Left (EstadoInvalido (encEstado enc))
+
+-- Cancela uma encomenda e, se ja estava Paga, devolve o stock reservado
+cancelarEncomendaComStock :: Encomenda -> [Produto] -> Either ErroLoja ([Produto], Encomenda)
+cancelarEncomendaComStock enc prods = do
+    cancelada <- cancelarEncomenda enc
+    let prodsNovos = if encEstado enc == Paga
+                        then devolverStock (encItens enc) prods
+                        else prods
+    return (prodsNovos, cancelada)

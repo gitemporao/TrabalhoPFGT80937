@@ -36,7 +36,7 @@ data EstadoEncomenda
     | Paga
     | Enviada
     | Cancelada
-    deriving (Show, Eq)
+    deriving (Show, Eq, Enum, Bounded)
 
 -- Representacao de uma encomenda feita por um cliente
 data Encomenda = Encomenda
@@ -55,4 +55,31 @@ data ErroLoja
     | NomeVazio
     | EncomendaVazia
     | EstadoInvalido EstadoEncomenda
+    | ProdutoDuplicado ProdutoId
+    | EncomendaNaoEncontrada EncomendaId
     deriving (Show, Eq)
+
+-- ============================================================================
+-- Fase 3: Estado da aplicacao e erros de leitura de dados externos
+-- ============================================================================
+
+-- Estado completo da loja (o que e lido e guardado em ficheiro)
+data Loja = Loja
+    { lojaProdutos   :: [Produto]
+    , lojaEncomendas :: [Encomenda]
+    } deriving (Show, Eq)
+
+-- Erros possiveis ao interpretar uma linha de texto vinda do exterior
+data ErroParsing
+    = NumeroCamposErrado Int Int        -- esperados, encontrados
+    | CampoInvalido String String       -- nome do campo, texto lido
+    | ValorDesconhecido String String   -- tipo de valor, texto lido
+    | DadosInvalidos ErroLoja           -- linha bem formada mas rejeitada pelas regras do dominio
+    | IdRepetido Int                    -- id ja usado numa linha anterior
+    deriving (Show, Eq)
+
+-- Erro de parsing associado ao numero da linha do ficheiro onde ocorreu
+data ErroLinha = ErroLinha
+    { erroNumLinha :: Int
+    , erroDetalhe  :: ErroParsing
+    } deriving (Show, Eq)
