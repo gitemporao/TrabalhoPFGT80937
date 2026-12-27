@@ -40,10 +40,11 @@ data EstadoEncomenda
 
 -- Representacao de uma encomenda feita por um cliente
 data Encomenda = Encomenda
-    { encId      :: EncomendaId
-    , encCliente :: Nome
-    , encItens   :: [ItemEncomenda]
-    , encEstado  :: EstadoEncomenda
+    { encId        :: EncomendaId
+    , encCliente   :: Nome
+    , encItens     :: [ItemEncomenda]
+    , encEstado    :: EstadoEncomenda
+    , encValorPago :: Maybe Preco   -- total fixado no pagamento (Nothing se nunca foi paga)
     } deriving (Show, Eq)
 
 -- Erros explicitos do dominio para usar com Either
@@ -78,8 +79,16 @@ data ErroParsing
     | IdRepetido Int                    -- id ja usado numa linha anterior
     deriving (Show, Eq)
 
--- Erro de parsing associado ao numero da linha do ficheiro onde ocorreu
+-- Erro de parsing associado a linha do ficheiro onde ocorreu.
+-- Guarda o texto original para que a linha nao se perca ao regravar o ficheiro.
 data ErroLinha = ErroLinha
     { erroNumLinha :: Int
+    , erroTexto    :: String
     , erroDetalhe  :: ErroParsing
+    } deriving (Show, Eq)
+
+-- Linhas rejeitadas na leitura de cada ficheiro
+data Rejeitadas = Rejeitadas
+    { rejProdutos   :: [ErroLinha]
+    , rejEncomendas :: [ErroLinha]
     } deriving (Show, Eq)

@@ -64,24 +64,24 @@ interpretarComando cmd args resto =
         ("ajuda", [])            -> op Ajuda
         ("produtos", [])         -> op ListarProdutos
         ("categoria", [c])       -> op . ListarCategoria =<< campo (parseEnum "categoria" c)
-        ("stock-baixo", [n])     -> op . ListarStockBaixo =<< campo (parseCampo "limite" n)
-        ("produto", [i])         -> op . VerProduto =<< campo (parseCampo "id" i)
+        ("stock-baixo", [n])     -> op . ListarStockBaixo =<< campo (parseInteiro "limite" n)
+        ("produto", [i])         -> op . VerProduto =<< campo (parseInteiro "id" i)
         ("adicionar", _ : _)     -> op . AdicionarProduto =<< campo (parseProduto resto)
-        ("repor", [i, q])        -> op =<< (Repor <$> campo (parseCampo "id" i) <*> campo (parseCampo "quantidade" q))
+        ("repor", [i, q])        -> op =<< (Repor <$> campo (parseInteiro "id" i) <*> campo (parseInteiro "quantidade" q))
         ("promocao", [c, p])     -> do
             cat  <- campo (parseEnum "categoria" c)
             perc <- campo (parseCampo "percentagem" p)
-            if perc <= 0 || perc >= 100
-                then Left "a percentagem tem de estar entre 0 e 100 (exclusive)"
-                else op (Promocao cat perc)
+            if percentagemValida perc
+                then op (Promocao cat perc)
+                else Left "a percentagem tem de estar entre 0 e 100 (exclusive)"
         ("encomendas", [])       -> op ListarEncomendas
         ("encomenda", _ : _)     ->
             case separarPor ';' resto of
                 [cliente, itens] -> op . NovaEncomenda (aparar cliente) =<< campo (parseItens itens)
                 _                -> Left "uso: encomenda <cliente>;<idxqtd,idxqtd,...>"
-        ("processar", [i])       -> op . Processar =<< campo (parseCampo "id" i)
-        ("enviar", [i])          -> op . Enviar =<< campo (parseCampo "id" i)
-        ("cancelar", [i])        -> op . Cancelar =<< campo (parseCampo "id" i)
+        ("processar", [i])       -> op . Processar =<< campo (parseInteiro "id" i)
+        ("enviar", [i])          -> op . Enviar =<< campo (parseInteiro "id" i)
+        ("cancelar", [i])        -> op . Cancelar =<< campo (parseInteiro "id" i)
         ("relatorio", [])        -> op MostrarRelatorio
         ("exportar", [])         -> Right ExportarRelatorio
         ("guardar", [])          -> Right Guardar
@@ -129,7 +129,7 @@ executar operacao loja@(Loja prods encs) =
         Processar eid       -> do
             enc            <- procurarEncomenda eid encs
             (prods', paga) <- processarEncomenda enc prods
-            total          <- totalEncomendaSeguro paga prods
+            total          <- valorEncomenda paga prods
             alterar (Loja prods' (substituirEncomenda paga encs))
                     ("Encomenda " ++ show eid ++ " paga (" ++ formatarPreco total ++ "). Stock atualizado.")
 

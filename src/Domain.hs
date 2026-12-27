@@ -94,11 +94,24 @@ produtoMaisCaro (p:resto) =
 -- Fase 2: Validacoes e Tratamento Explicito de Erros com Either
 -- ============================================================================
 
+-- Maior valor aceite em precos e quantidades (exclui Infinity e evita overflow de Int)
+valorMaximo :: Num a => a
+valorMaximo = 1000000000
+
+-- Um preco valido e positivo e finito. Escrito pela positiva para rejeitar tambem NaN,
+-- porque qualquer comparacao com NaN da False
+precoValido :: Preco -> Bool
+precoValido preco = preco > 0 && preco <= valorMaximo
+
+-- Uma percentagem de desconto valida esta estritamente entre 0 e 100
+percentagemValida :: Double -> Bool
+percentagemValida perc = perc > 0 && perc < 100
+
 -- Valida os dados de um produto antes de o aceitar no catalogo
 validarProduto :: Produto -> Either ErroLoja Produto
 validarProduto p
     | null (prodNome p) = Left NomeVazio
-    | prodPreco p <= 0  = Left (PrecoInvalido (prodPreco p))
+    | not (precoValido (prodPreco p)) = Left (PrecoInvalido (prodPreco p))
     | prodStock p < 0   = Left (QuantidadeInvalida (prodStock p))
     | otherwise         = Right p
 
@@ -140,14 +153,20 @@ processarItens :: [ItemEncomenda] -> [Produto] -> Either ErroLoja [Produto]
 processarItens itens prods =
     foldM (\stock item -> retirarStock (itemProdId item) (itemQtd item) stock) prods itens
 
--- Processa uma encomenda pendente: valida estado, abate stock e marca como Paga
+-- Processa uma encomenda pendente: valida estado, abate stock, marca como Paga
+-- e fixa o valor pago (alteracoes de preco posteriores nao o afetam)
 processarEncomenda :: Encomenda -> [Produto] -> Either ErroLoja ([Produto], Encomenda)
 processarEncomenda enc prods
     | encEstado enc /= Pendente = Left (EstadoInvalido (encEstado enc))
     | null (encItens enc)       = Left EncomendaVazia
     | otherwise = do
         prodsNovos <- processarItens (encItens enc) prods
-        return (prodsNovos, enc { encEstado = Paga })
+        total      <- totalEncomendaSeguro enc prods
+        return (prodsNovos, enc { encEstado = Paga, encValorPago = Just total })
+
+-- Valor de uma encomenda: o valor pago, ou o total a precos atuais se ainda nao foi paga
+valorEncomenda :: Encomenda -> [Produto] -> Either ErroLoja Preco
+valorEncomenda enc prods = maybe (totalEncomendaSeguro enc prods) Right (encValorPago enc)
 -- Cancela uma encomenda (apenas se ainda nao tiver sido enviada ou cancelada)
 cancelarEncomenda :: Encomenda -> Either ErroLoja Encomenda
 cancelarEncomenda enc
@@ -202,7 +221,7 @@ criarEncomenda :: EncomendaId -> Nome -> [ItemEncomenda] -> [Produto] -> Either 
 criarEncomenda eid cliente itens prods
     | null cliente = Left NomeVazio
     | otherwise = do
-        let enc = Encomenda eid cliente itens Pendente
+        let enc = Encomenda eid cliente itens Pendente Nothing
         _ <- totalEncomendaSeguro enc prods
         return enc
 

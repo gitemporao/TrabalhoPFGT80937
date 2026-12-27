@@ -75,7 +75,7 @@ testes =
     , verificar "Total de unidades em stock"
         (totalUnidadesStock produtosExemplo == 35)
     , verificar "Faturacao de encomendas pagas/enviadas (45 + 30 = 75)"
-        (abs (totalVendasEfetuadas encomendasExemplo produtosExemplo - 75.0) < 0.001)
+        (abs (totalVendasEfetuadas encomendasExemplo - 75.0) < 0.001)
     , verificar "Top 2 produtos mais caros comeca no Monitor (150.0)"
         (map prodId (topProdutosCaros 2 produtosExemplo) == [106, 102])
     , verificar "Aplicar promocao de 20% na categoria Livros"
@@ -147,21 +147,21 @@ testesFase3 =
     , verificar "parseItens rejeita quantidade 0"
         (parseItens "101x0" == Left (DadosInvalidos (QuantidadeInvalida 0)))
     , verificar "parseEncomenda le uma linha valida"
-        (parseEncomenda "7;Ana Costa;enviada;105x1"
-            == Right (Encomenda 7 "Ana Costa" [ItemEncomenda 105 1] Enviada))
+        (parseEncomenda "7;Ana Costa;enviada;105x1;35.0"
+            == Right (Encomenda 7 "Ana Costa" [ItemEncomenda 105 1] Enviada (Just 35.0)))
     , verificar "parseEncomenda rejeita estado desconhecido"
-        (parseEncomenda "7;Ana;Perdida;105x1" == Left (ValorDesconhecido "estado" "Perdida"))
+        (parseEncomenda "7;Ana;Perdida;105x1;" == Left (ValorDesconhecido "estado" "Perdida"))
 
     -- Parsing de ficheiros completos
     , verificar "parseProdutos ignora comentarios e linhas vazias e indica a linha do erro"
         (let conteudo = "# cabecalho\n101;A;Casa;1.0;1\n\n102;B;Casa;x;1\n101;C;Casa;2.0;2\n"
          in parseProdutos conteudo
                 == ( [Produto 101 "A" Casa 1.0 1]
-                   , [ErroLinha 4 (CampoInvalido "preco" "x"), ErroLinha 5 (IdRepetido 101)] ))
+                   , [ErroLinha 4 "102;B;Casa;x;1" (CampoInvalido "preco" "x"), ErroLinha 5 "101;C;Casa;2.0;2" (IdRepetido 101)] ))
     , verificar "Escrever e voltar a ler produtos devolve os mesmos dados"
-        (parseProdutos (produtosParaTexto produtosExemplo) == (produtosExemplo, []))
+        (parseProdutos (produtosParaTexto [] produtosExemplo) == (produtosExemplo, []))
     , verificar "Escrever e voltar a ler encomendas devolve os mesmos dados"
-        (parseEncomendas (encomendasParaTexto encomendasExemplo) == (encomendasExemplo, []))
+        (parseEncomendas (encomendasParaTexto [] encomendasExemplo) == (encomendasExemplo, []))
 
     -- Operacoes de dominio da Fase 3
     , verificar "inserirProdutoNovo rejeita id repetido"
@@ -218,6 +218,28 @@ testesFase3 =
         (fmap (map prodPreco . lojaProdutos) (depoisDe (Promocao Livros 20) lojaExemplo)
             == Right [25.0, 80.0, 30.0, 18.0, 35.0, 150.0])
 
+    -- Valor pago: a faturacao nao depende dos precos atuais
+    , verificar "Promocao nao altera a faturacao de encomendas ja pagas"
+        (fmap (totalVendasEfetuadas . lojaEncomendas) (depoisDe (Promocao Livros 50) lojaExemplo) == Right 75.0)
+    , verificar "Processar fixa o valor pago ao preco do momento (com promocao anterior)"
+        (let resultado = depoisDe (Promocao Informatica 50) lojaExemplo
+                           >>= depoisDe (Processar 1)
+                           >>= depoisDe (Promocao Informatica 50)
+         in (resultado >>= fmap encValorPago . procurarEncomenda 1 . lojaEncomendas) == Right (Just 65.0))
+    , verificar "parseEncomenda exige valor pago coerente com o estado"
+        (map parseEncomenda ["1;Ana;Paga;101x1;", "1;Ana;Pendente;101x1;25.0", "1;Ana;Enviada;101x1;NaN"]
+            == map (Left . CampoInvalido "valor pago") ["", "25.0", "NaN"])
+
+    -- Numeros fora dos limites
+    , verificar "Precos NaN e infinitos sao rejeitados"
+        (all (either (const True) (const False) . parseProduto)
+             ["1;A;Casa;NaN;1", "1;A;Casa;Infinity;1", "1;A;Casa;1e400;1"])
+    , verificar "Promocao com percentagem NaN e rejeitada"
+        (either (const True) (const False) (interpretar "promocao casa NaN"))
+    , verificar "Inteiros demasiado grandes sao rejeitados em vez de darem a volta"
+        (all (either (const True) (const False) . interpretar)
+             ["repor 101 18446744073709551617", "repor 102 9223372036854775807"])
+
     -- Relatorios
     , verificar "formatarPreco usa duas casas decimais"
         (formatarPreco 22.5 == "22.50 EUR")
@@ -236,10 +258,10 @@ testesFicheiros :: [IO Bool]
 testesFicheiros =
     [ verificarIO "Carregar data/ sem avisos" $ do
         r <- carregarLoja "data"
-        return (either (const False) (\(loja, avisos) -> null avisos && length (lojaProdutos loja) == 8) r)
+        return (either (const False) (\(loja, rej) -> null (avisosLeitura "data" rej) && length (lojaProdutos loja) == 8) r)
     , verificarIO "Carregar data/exemplo-erros/ guarda as linhas validas e avisa das invalidas" $ do
         r <- carregarLoja "data/exemplo-erros"
-        return (either (const False) (\(loja, avisos) -> length (lojaProdutos loja) == 2 && length avisos == 9) r)
+        return (either (const False) (\(loja, rej) -> length (lojaProdutos loja) == 2 && length (avisosLeitura "data" rej) == 9) r)
     , verificarIO "Carregar pasta inexistente devolve erro (sem excecao)" $ do
         r <- carregarLoja "pasta/que/nao/existe"
         return (either (const True) (const False) r)
@@ -247,8 +269,19 @@ testesFicheiros =
         tmp <- getTemporaryDirectory
         let dir = tmp ++ "/loja-teste"
         createDirectoryIfMissing True dir
-        _ <- guardarLoja dir lojaExemplo
+        _ <- guardarLoja dir (Rejeitadas [] []) lojaExemplo
         r <- carregarLoja dir
         removeDirectoryRecursive dir
-        return (r == Right (lojaExemplo, []))
+        return (r == Right (lojaExemplo, Rejeitadas [] []))
+    , verificarIO "Guardar mantem as linhas rejeitadas na leitura" $ do
+        tmp <- getTemporaryDirectory
+        let dir = tmp ++ "/loja-teste-rejeitadas"
+            textos (Rejeitadas ps es) = (map erroTexto ps, map erroTexto es)
+        createDirectoryIfMissing True dir
+        original <- carregarLoja "data/exemplo-erros"
+        _ <- either (return . Left) (\(loja, rej) -> guardarLoja dir rej loja) original
+        relida <- carregarLoja dir
+        removeDirectoryRecursive dir
+        return (either (const False) (not . null . fst . textos . snd) original
+                && fmap (fmap textos) relida == fmap (fmap textos) original)
     ]

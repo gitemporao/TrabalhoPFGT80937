@@ -15,7 +15,7 @@ module Relatorios
 import Text.Printf (printf)
 
 import Model
-import Domain (produtosStockBaixo, totalEncomendaSeguro)
+import Domain (produtosStockBaixo, valorEncomenda)
 import Stats
 import Parsing (itensParaTexto)
 
@@ -58,7 +58,7 @@ linhaEncomenda prods e =
         [ "#", alinhar 5 (show (encId e))
         , alinhar 18 (encCliente e)
         , alinhar 11 (show (encEstado e))
-        , alinhar 16 (either (const "total ?") formatarPreco (totalEncomendaSeguro e prods))
+        , alinhar 16 (either (const "total ?") formatarPreco (valorEncomenda e prods))
         , "[", itensParaTexto (encItens e), "]"
         ]
 
@@ -87,7 +87,7 @@ relatorioCompleto (Loja prods encs) =
                        (topProdutosCaros 3 prods))
         , "--- Encomendas por estado ---"
         , unlines (map linhaEstado [minBound .. maxBound])
-        , "Faturacao (pagas + enviadas): " ++ formatarPreco (totalVendasEfetuadas encs prods)
+        , "Faturacao (pagas + enviadas): " ++ formatarPreco (totalVendasEfetuadas encs)
         ]
   where
     linhaCategoria (cat, n, valor) =
@@ -124,5 +124,5 @@ descreverErroParsing erro =
         IdRepetido i               -> "id " ++ show i ++ " repetido (linha ignorada)"
 
 descreverErroLinha :: FilePath -> ErroLinha -> String
-descreverErroLinha ficheiro (ErroLinha n e) =
+descreverErroLinha ficheiro (ErroLinha n _ e) =
     ficheiro ++ ", linha " ++ show n ++ ": " ++ descreverErroParsing e

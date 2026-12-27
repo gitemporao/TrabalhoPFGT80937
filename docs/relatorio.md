@@ -28,7 +28,7 @@ ou introduzir preços e quantidades inválidos.
 | Encomendas | Criar, pagar (`processar`), enviar e cancelar, respeitando o ciclo de vida |
 | Relatórios | Inventário, valor em stock, resumo por categoria, top de preços, encomendas por estado, faturação |
 | Ficheiros | Carregar e gravar `produtos.csv` e `encomendas.csv`; exportar `relatorio.txt` |
-| Robustez | Linhas inválidas são reportadas com o número da linha e ignoradas; erros de IO não terminam a aplicação de forma abrupta |
+| Robustez | Linhas inválidas são reportadas com o número da linha, ignoradas e mantidas no ficheiro ao gravar; erros de IO não terminam a aplicação de forma abrupta |
 
 Ciclo de vida de uma encomenda:
 
@@ -48,11 +48,14 @@ Os tipos estão em `Model.hs`. As decisões principais foram:
 - **Tipos algébricos de soma** para os valores fechados do domínio: `Categoria` e `EstadoEncomenda`. Ambos
   derivam `Enum` e `Bounded`, o que permite percorrer todos os valores com `[minBound .. maxBound]` (usado
   no parsing, no resumo por categoria e na contagem por estado) sem repetir a lista à mão.
-- **Uma encomenda guarda ids de produtos e quantidades**, e não cópias dos produtos. O preço é sempre o do
-  catálogo e não há dados duplicados que possam ficar inconsistentes.
+- **Uma encomenda guarda ids de produtos e quantidades**, e não cópias dos produtos. Enquanto
+  está pendente, o total é calculado com os preços atuais do catálogo.
+- **O valor pago fica na encomenda** (`encValorPago :: Maybe Preco`). É fixado por `processarEncomenda`, para
+  que uma promoção posterior não altere a faturação de vendas já feitas. O `Maybe` distingue as encomendas
+  que nunca foram pagas.
 - **Erros como dados.** `ErroLoja` enumera as falhas de negócio (`StockInsuficiente pid pedido disponivel`,
   `EstadoInvalido estado`, ...). `ErroParsing` enumera as falhas de leitura (`CampoInvalido`,
-  `ValorDesconhecido`, `NumeroCamposErrado`, `IdRepetido`, ...) e `ErroLinha` associa-lhes o número da linha.
+  `ValorDesconhecido`, `NumeroCamposErrado`, `IdRepetido`, ...) e `ErroLinha` associa-lhes o número e o texto da linha.
   Como os erros são valores, podem ser comparados nos testes e convertidos em mensagens num único sítio.
 
 ```haskell
@@ -163,7 +166,7 @@ antes de o fechar.
   Processar eid -> do
       enc            <- procurarEncomenda eid encs
       (prods', paga) <- processarEncomenda enc prods
-      total          <- totalEncomendaSeguro paga prods
+      total          <- valorEncomenda paga prods
       alterar (Loja prods' (substituirEncomenda paga encs)) (...)
   ```
 
@@ -173,7 +176,11 @@ antes de o fechar.
 - **`Either ErroParsing`** na leitura de dados externos. Cada linha é lida de forma independente e
   `partitionEithers` separa registos válidos de erros. Uma linha inválida produz um aviso com o número da
   linha e é ignorada, sem impedir a leitura das restantes. O parsing reutiliza `validarProduto` do domínio,
-  por isso um ficheiro não pode introduzir dados que a aplicação rejeitaria por comando.
+  por isso um ficheiro não pode introduzir dados que a aplicação rejeitaria por comando. As linhas
+  rejeitadas são regravadas tal como estavam no fim do ficheiro, para poderem ser corrigidas.
+- **Números fora dos limites.** `precoValido` rejeita `NaN` e infinitos, e `parseInteiro` lê primeiro para
+  `Integer`, porque ler diretamente para `Int` daria a volta em números demasiado grandes.
+- **Codificação do terminal.** Um carácter inválido é substituído em vez de terminar o programa.
 - **Erros de IO** (ficheiro inexistente, sem permissões) são capturados com `try` em `Persistencia` e
   convertidos em `Left String`. A aplicação mostra a mensagem e termina com código de erro, em vez de
   terminar com uma exceção não tratada.
@@ -182,24 +189,24 @@ antes de o fechar.
 
 # 7. Testes
 
-A suite (`test/Spec.hs`, executada com `cabal test`) tem **62 testes**. Cada teste é um nome e uma condição
+A suite (`test/Spec.hs`, executada com `cabal test`) tem **69 testes**. Cada teste é um nome e uma condição
 booleana, e o programa termina com código de erro se algum falhar, pelo que o `cabal test` reporta as falhas
 corretamente.
 
 | Grupo | N.º | Exemplos |
 |---|---|---|
 | Fase 1 e 2 (domínio, HOF, `Either`) | 24 | totais, descontos na fronteira de 100 EUR, stock insuficiente |
-| Parsing | 15 | linhas válidas e inválidas, espaços, maiúsculas, `escrever ∘ ler = id` |
+| Parsing | 17 | linhas válidas e inválidas, espaços, maiúsculas, `escrever ∘ ler = id` |
 | Operações da Fase 3 | 8 | id duplicado, repor stock, cancelar com devolução de stock |
-| Comandos | 9 | interpretação de comandos, fluxo criar → processar → enviar |
+| Comandos | 13 | interpretação de comandos, fluxo criar → processar → enviar |
 | Relatórios | 2 | formatação de preços e totais do relatório |
-| Ficheiros (IO) | 4 | carregar `data/`, ficheiro com erros, pasta inexistente, gravar e voltar a ler |
+| Ficheiros (IO) | 5 | carregar `data/`, ficheiro com erros, pasta inexistente, gravar e voltar a ler, manter linhas rejeitadas |
 
 Dois exemplos representativos:
 
 ```haskell
 verificar "Escrever e voltar a ler produtos devolve os mesmos dados"
-    (parseProdutos (produtosParaTexto produtosExemplo) == (produtosExemplo, []))
+    (parseProdutos (produtosParaTexto [] produtosExemplo) == (produtosExemplo, []))
 
 verificar "Fluxo completo: criar, processar e enviar nova encomenda"
     (let resultado = depoisDe (NovaEncomenda "Rita" [ItemEncomenda 104 3]) lojaExemplo
@@ -217,7 +224,7 @@ de funções puras, sem simular o terminal.
 |---|---|
 | Fase 1 | Tipos `Produto`, `Encomenda`, `Categoria`, `EstadoEncomenda`; funções recursivas de pesquisa, filtragem, stock e totais; dados de teste. |
 | Fase 2 | Funções de ordem superior e pipelines (`Stats`); tipo `ErroLoja` e validações com `Either`; testes de casos limite e de erro. Revisão após a fase: a suite passou a falhar com código de erro, o código com `Either` passou a usar `do`/`traverse`/`foldM`, e `Categoria` passou a derivar `Enum`/`Bounded`. |
-| Fase 3 | Módulos `Parsing`, `Relatorios`, `Comandos` e `Persistencia`; tipo `Loja` e erros de parsing com número de linha; leitura e escrita de ficheiros; linha de comandos interativa; operações de reposição, envio e cancelamento com devolução de stock; 38 testes novos, incluindo testes de integração com ficheiros; README, relatório e apresentação finais. |
+| Fase 3 | Módulos `Parsing`, `Relatorios`, `Comandos` e `Persistencia`; tipo `Loja` e erros de parsing com número de linha; leitura e escrita de ficheiros; linha de comandos interativa; operações de reposição, envio e cancelamento com devolução de stock; 45 testes novos, incluindo testes de integração com ficheiros; README, relatório e apresentação finais. |
 
 # 9. Conclusões
 
@@ -233,6 +240,7 @@ loja noutra, foram as decisões que mais simplificaram o desenvolvimento e os te
 - As listas são percorridas linearmente (por exemplo na procura por id). Para catálogos grandes, `Data.Map`
   seria mais eficiente.
 - O formato `;` não permite o carácter `;` dentro dos nomes.
+- Os comentários (`#`) escritos pelo utilizador nos ficheiros não são mantidos ao gravar.
 - A gravação substitui os ficheiros diretamente. Uma falha a meio da escrita poderia deixá-los incompletos.
 
 **Possíveis extensões.** Clientes como entidade própria, histórico de movimentos de stock, encomendas com

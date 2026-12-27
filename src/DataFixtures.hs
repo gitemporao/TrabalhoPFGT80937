@@ -32,6 +32,7 @@ encomenda1 = Encomenda
                    , ItemEncomenda 102 1   -- 1 * 80.0 = 80.0 -> Total: 130.0
                    ]
     , encEstado  = Pendente
+    , encValorPago = Nothing
     }
 
 encomenda2 :: Encomenda
@@ -41,6 +42,7 @@ encomenda2 = Encomenda
     , encItens   = [ ItemEncomenda 104 2   -- 2 * 22.5 = 45.0
                    ]
     , encEstado  = Paga
+    , encValorPago = Just 45.0
     }
 
 encomenda3 :: Encomenda
@@ -50,6 +52,7 @@ encomenda3 = Encomenda
     , encItens   = [ ItemEncomenda 103 1   -- 1 * 30.0 = 30.0
                    ]
     , encEstado  = Enviada
+    , encValorPago = Just 30.0
     }
 
 -- Encomendas para testar casos limite e erros
@@ -60,6 +63,7 @@ encomendaSemStock = Encomenda
     , encItens   = [ ItemEncomenda 105 3   -- Pede 3 mas so ha 1 em stock
                    ]
     , encEstado  = Pendente
+    , encValorPago = Nothing
     }
 
 encomendaProdutoInexistente :: Encomenda
@@ -68,6 +72,7 @@ encomendaProdutoInexistente = Encomenda
     , encCliente = "Rui Alves"
     , encItens   = [ ItemEncomenda 999 1 ]
     , encEstado  = Pendente
+    , encValorPago = Nothing
     }
 
 encomendaVazia :: Encomenda
@@ -76,6 +81,7 @@ encomendaVazia = Encomenda
     , encCliente = "Sofia Reis"
     , encItens   = []
     , encEstado  = Pendente
+    , encValorPago = Nothing
     }
 
 encomendasExemplo :: [Encomenda]

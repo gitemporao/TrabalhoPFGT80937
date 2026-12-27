@@ -27,11 +27,13 @@ data EstadoEncomenda = Pendente | Paga | Enviada | Cancelada
     deriving (Show, Eq, Enum, Bounded)
 
 data Produto   = Produto   { prodId, prodNome, prodCategoria, prodPreco, prodStock }
-data Encomenda = Encomenda { encId, encCliente, encItens :: [ItemEncomenda], encEstado }
+data Encomenda = Encomenda { encId, encCliente, encItens :: [ItemEncomenda], encEstado
+                           , encValorPago :: Maybe Preco }
 data Loja      = Loja      { lojaProdutos :: [Produto], lojaEncomendas :: [Encomenda] }
 ```
 
 - Encomendas guardam **ids e quantidades**, e não cópias dos produtos, para não haver dados duplicados.
+- O **valor pago** é fixado no pagamento: uma promoção posterior não altera a faturação.
 - Erros são **dados**: `ErroLoja` (negócio) e `ErroParsing` + número da linha (ficheiros).
 </section>
 
@@ -81,7 +83,7 @@ parseEnum :: (Show a, Enum a, Bounded a) => String -> String -> Either ErroParsi
 Processar eid -> do
     enc            <- procurarEncomenda eid encs          -- EncomendaNaoEncontrada
     (prods', paga) <- processarEncomenda enc prods         -- EstadoInvalido, StockInsuficiente
-    total          <- totalEncomendaSeguro paga prods
+    total          <- valorEncomenda paga prods
     alterar (Loja prods' (substituirEncomenda paga encs)) ...
 ```
 
@@ -111,9 +113,9 @@ Versão automática: `cabal run -v0 loja-online-stock -- data < docs/demo.txt`
 <section class="slide">
 ## 7. Testes
 
-- **62 testes** em `test/Spec.hs`; `cabal test` falha se algum teste falhar.
+- **69 testes** em `test/Spec.hs`; `cabal test` falha se algum teste falhar.
 - Domínio (Fases 1–2), parsing, operações da Fase 3, comandos, relatórios e ficheiros.
-- Propriedade de ida e volta: `parseProdutos (produtosParaTexto ps) == (ps, [])`.
+- Propriedade de ida e volta: `parseProdutos (produtosParaTexto [] ps) == (ps, [])`.
 - Sessões completas testadas sem terminal:
 
 ```haskell
@@ -146,6 +148,7 @@ depoisDe (NovaEncomenda "Rita" [ItemEncomenda 104 3]) lojaExemplo
 - **Porque `foldr` em `devolverStock`?** Aplica uma transformação por item, partindo da lista inicial.
 - **Porque é que a leitura é estrita?** Para fechar o ficheiro antes de o regravar na mesma execução.
 - **Como garantem que um ficheiro não introduz dados inválidos?** `parseProduto` reutiliza `validarProduto`.
+- **Uma promoção altera vendas passadas?** Não. `processarEncomenda` guarda o total em `encValorPago`.
 - **O que acontece se o segundo item de uma encomenda não tiver stock?** `processarItens` (com `foldM`)
   devolve `Left` e a loja original mantém-se.
 </section>

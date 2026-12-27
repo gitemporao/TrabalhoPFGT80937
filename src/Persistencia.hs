@@ -3,6 +3,7 @@ module Persistencia
     , ficheiroEncomendas
     , ficheiroRelatorio
     , carregarLoja
+    , avisosLeitura
     , guardarLoja
     , exportarRelatorio
     ) where
@@ -46,24 +47,28 @@ escreverTexto caminho texto = do
 mensagemIO :: FilePath -> IOException -> String
 mensagemIO caminho e = "nao foi possivel aceder a " ++ caminho ++ " (" ++ show e ++ ")"
 
--- Carrega a loja a partir de uma pasta. Devolve a loja e a lista de avisos
--- (linhas invalidas que foram ignoradas), ou um erro se um ficheiro nao abrir.
-carregarLoja :: FilePath -> IO (Either String (Loja, [String]))
+-- Carrega a loja a partir de uma pasta. Devolve a loja e as linhas invalidas
+-- que foram rejeitadas, ou um erro se um ficheiro nao abrir.
+carregarLoja :: FilePath -> IO (Either String (Loja, Rejeitadas))
 carregarLoja dir = do
     txtProds <- lerTexto (ficheiroProdutos dir)
     txtEncs  <- lerTexto (ficheiroEncomendas dir)
     return $ do
         (prods, errosP) <- parseProdutos <$> txtProds
         (encs, errosE)  <- parseEncomendas <$> txtEncs
-        let avisos = map (descreverErroLinha (ficheiroProdutos dir)) errosP
-                  ++ map (descreverErroLinha (ficheiroEncomendas dir)) errosE
-        return (Loja prods encs, avisos)
+        return (Loja prods encs, Rejeitadas errosP errosE)
 
--- Grava produtos e encomendas nos ficheiros da pasta
-guardarLoja :: FilePath -> Loja -> IO (Either String ())
-guardarLoja dir (Loja prods encs) = do
-    r1 <- escreverTexto (ficheiroProdutos dir) (produtosParaTexto prods)
-    r2 <- escreverTexto (ficheiroEncomendas dir) (encomendasParaTexto encs)
+-- Mensagens de aviso para as linhas rejeitadas (funcao pura)
+avisosLeitura :: FilePath -> Rejeitadas -> [String]
+avisosLeitura dir (Rejeitadas errosP errosE) =
+    map (descreverErroLinha (ficheiroProdutos dir)) errosP
+    ++ map (descreverErroLinha (ficheiroEncomendas dir)) errosE
+
+-- Grava produtos e encomendas nos ficheiros da pasta, mantendo as linhas rejeitadas
+guardarLoja :: FilePath -> Rejeitadas -> Loja -> IO (Either String ())
+guardarLoja dir rejeitadas (Loja prods encs) = do
+    r1 <- escreverTexto (ficheiroProdutos dir) (produtosParaTexto (rejProdutos rejeitadas) prods)
+    r2 <- escreverTexto (ficheiroEncomendas dir) (encomendasParaTexto (rejEncomendas rejeitadas) encs)
     return (r1 >> r2)
 
 -- Grava o relatorio completo em relatorio.txt

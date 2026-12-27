@@ -5,6 +5,7 @@ module Parsing
       -- * Parsing de valores e registos
     , parseEnum
     , parseCampo
+    , parseInteiro
     , parseProduto
     , parseItem
     , parseItens
@@ -26,7 +27,7 @@ import Data.List (intercalate)
 import Text.Read (readMaybe)
 
 import Model
-import Domain (validarProduto)
+import Domain (precoValido, validarProduto, valorMaximo)
 
 -- ============================================================================
 -- Formato dos ficheiros (texto simples, campos separados por ';')
@@ -34,8 +35,9 @@ import Domain (validarProduto)
 --   produtos.csv   : id;nome;categoria;preco;stock
 --                    101;Rato Sem Fios;Informatica;25.0;15
 --
---   encomendas.csv : id;cliente;estado;itens
---                    1;Joao Silva;Pendente;101x2,102x1
+--   encomendas.csv : id;cliente;estado;itens;valorPago   (valorPago vazio se nunca foi paga)
+--                    1;Joao Silva;Pendente;101x2,102x1;
+--                    2;Maria Santos;Paga;104x2;45.0
 --
 -- Linhas vazias e linhas comecadas por '#' (comentarios/cabecalho) sao ignoradas.
 -- ============================================================================
@@ -80,15 +82,24 @@ parseCampo :: Read a => String -> String -> Either ErroParsing a
 parseCampo nomeCampo texto =
     maybe (Left (CampoInvalido nomeCampo (aparar texto))) Right (readMaybe (aparar texto))
 
+-- Le um inteiro, rejeitando valores fora dos limites. A leitura passa por Integer
+-- porque ler diretamente para Int daria a volta em numeros demasiado grandes
+parseInteiro :: String -> String -> Either ErroParsing Int
+parseInteiro nomeCampo texto = do
+    n <- parseCampo nomeCampo texto :: Either ErroParsing Integer
+    if abs n <= valorMaximo
+        then Right (fromInteger n)
+        else Left (CampoInvalido nomeCampo (aparar texto))
+
 -- Converte uma linha "id;nome;categoria;preco;stock" num Produto validado
 parseProduto :: String -> Either ErroParsing Produto
 parseProduto linha =
     case map aparar (separarPor ';' linha) of
         [txtId, nome, txtCat, txtPreco, txtStock] -> do
-            pid   <- parseCampo "id" txtId
+            pid   <- parseInteiro "id" txtId
             cat   <- parseEnum "categoria" txtCat
             preco <- parseCampo "preco" txtPreco
-            stock <- parseCampo "stock" txtStock
+            stock <- parseInteiro "stock" txtStock
             either (Left . DadosInvalidos) Right (validarProduto (Produto pid nome cat preco stock))
         campos -> Left (NumeroCamposErrado 5 (length campos))
 
@@ -97,8 +108,8 @@ parseItem :: String -> Either ErroParsing ItemEncomenda
 parseItem texto =
     case separarPor 'x' (normalizar texto) of
         [txtId, txtQtd] -> do
-            pid <- parseCampo "produto do item" txtId
-            qtd <- parseCampo "quantidade do item" txtQtd
+            pid <- parseInteiro "produto do item" txtId
+            qtd <- parseInteiro "quantidade do item" txtQtd
             if qtd <= 0
                 then Left (DadosInvalidos (QuantidadeInvalida qtd))
                 else Right (ItemEncomenda pid qtd)
@@ -110,18 +121,31 @@ parseItens texto
     | null (aparar texto) = Right []
     | otherwise           = traverse parseItem (separarPor ',' texto)
 
--- Converte uma linha "id;cliente;estado;itens" numa Encomenda
+-- Le o valor pago, coerente com o estado: vazio se Pendente, obrigatorio se Paga ou
+-- Enviada, e opcional se Cancelada (pode ter sido cancelada antes ou depois de paga)
+parseValorPago :: EstadoEncomenda -> String -> Either ErroParsing (Maybe Preco)
+parseValorPago estado texto
+    | null (aparar texto) && estado `elem` [Pendente, Cancelada] = Right Nothing
+    | estado == Pendente = invalido
+    | otherwise = do
+        valor <- parseCampo "valor pago" texto
+        if precoValido valor then Right (Just valor) else invalido
+  where
+    invalido = Left (CampoInvalido "valor pago" (aparar texto))
+
+-- Converte uma linha "id;cliente;estado;itens;valorPago" numa Encomenda
 parseEncomenda :: String -> Either ErroParsing Encomenda
 parseEncomenda linha =
     case map aparar (separarPor ';' linha) of
-        [txtId, cliente, txtEstado, txtItens] -> do
-            eid    <- parseCampo "id" txtId
+        [txtId, cliente, txtEstado, txtItens, txtValor] -> do
+            eid    <- parseInteiro "id" txtId
             estado <- parseEnum "estado" txtEstado
             itens  <- parseItens txtItens
+            valor  <- parseValorPago estado txtValor
             if null cliente
                 then Left (DadosInvalidos NomeVazio)
-                else Right (Encomenda eid cliente itens estado)
-        campos -> Left (NumeroCamposErrado 4 (length campos))
+                else Right (Encomenda eid cliente itens estado valor)
+        campos -> Left (NumeroCamposErrado 5 (length campos))
 
 
 -- ============================================================================
@@ -135,20 +159,20 @@ linhasUteis = filter (util . snd) . zip [1 ..] . lines
     util l = not (null (aparar l)) && take 1 (aparar l) /= "#"
 
 -- Aplica um parser a cada linha util e separa os registos validos dos erros.
--- Uma linha invalida nao impede a leitura das restantes.
-parseLinhas :: (String -> Either ErroParsing a) -> String -> ([(Int, a)], [ErroLinha])
+-- Cada registo leva a linha de origem (numero e texto). Uma linha invalida nao impede a leitura das restantes.
+parseLinhas :: (String -> Either ErroParsing a) -> String -> ([((Int, String), a)], [ErroLinha])
 parseLinhas parser conteudo = (validos, erros)
   where
     (erros, validos) = partitionEithers (map lerLinha (linhasUteis conteudo))
-    lerLinha (n, l) = either (Left . ErroLinha n) (\x -> Right (n, x)) (parser l)
+    lerLinha (n, l) = either (Left . ErroLinha n l) (\x -> Right ((n, l), x)) (parser l)
 
 -- Rejeita registos cujo id ja apareceu numa linha anterior (fica o primeiro)
-semIdsRepetidos :: (a -> Int) -> [(Int, a)] -> ([a], [ErroLinha])
+semIdsRepetidos :: (a -> Int) -> [((Int, String), a)] -> ([a], [ErroLinha])
 semIdsRepetidos obterId = go []
   where
     go _ [] = ([], [])
-    go vistos ((n, x) : resto)
-        | obterId x `elem` vistos = (oks, ErroLinha n (IdRepetido (obterId x)) : errs)
+    go vistos (((n, l), x) : resto)
+        | obterId x `elem` vistos = (oks, ErroLinha n l (IdRepetido (obterId x)) : errs)
         | otherwise               = (x : oks', errs')
       where
         (oks, errs)   = go vistos resto
@@ -184,10 +208,15 @@ itensParaTexto = intercalate "," . map (\i -> show (itemProdId i) ++ "x" ++ show
 encomendaParaLinha :: Encomenda -> String
 encomendaParaLinha e =
     intercalate ";"
-        [show (encId e), encCliente e, show (encEstado e), itensParaTexto (encItens e)]
+        [show (encId e), encCliente e, show (encEstado e), itensParaTexto (encItens e)
+        , maybe "" show (encValorPago e)]
 
-produtosParaTexto :: [Produto] -> String
-produtosParaTexto = unlines . ("# id;nome;categoria;preco;stock" :) . map produtoParaLinha
+-- Conteudo completo de cada ficheiro. As linhas rejeitadas na leitura sao mantidas no
+-- fim, tal como estavam, para que o utilizador as possa corrigir
+produtosParaTexto :: [ErroLinha] -> [Produto] -> String
+produtosParaTexto rejeitadas prods =
+    unlines ("# id;nome;categoria;preco;stock" : map produtoParaLinha prods ++ map erroTexto rejeitadas)
 
-encomendasParaTexto :: [Encomenda] -> String
-encomendasParaTexto = unlines . ("# id;cliente;estado;itens" :) . map encomendaParaLinha
+encomendasParaTexto :: [ErroLinha] -> [Encomenda] -> String
+encomendasParaTexto rejeitadas encs =
+    unlines ("# id;cliente;estado;itens;valorPago" : map encomendaParaLinha encs ++ map erroTexto rejeitadas)
