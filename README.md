@@ -11,8 +11,8 @@ ficheiros .csv -> Parsing (validacao) -> nucleo funcional puro -> Relatorios -> 
 
 - **Aluno:** Guilherme Temporao (Al80937)
 - **Repositorio:** <https://github.com/gitemporao/TrabalhoPFGT80937>
-- **Relatorio final:** [`docs/relatorio.pdf`](docs/relatorio.pdf) (fonte em [`docs/relatorio.md`](docs/relatorio.md))
-- **Apoio a apresentacao:** [`docs/apresentacao.pdf`](docs/apresentacao.pdf) e guiao de demonstracao [`docs/demo.txt`](docs/demo.txt)
+- **Relatorio final:** [`docs/relatorio.pdf`](docs/relatorio.pdf)
+- **Apoio a apresentacao:** [`docs/apresentacao.pdf`](docs/apresentacao.pdf)
 
 ---
 
@@ -39,15 +39,6 @@ Por omissao a aplicacao le os dados da pasta `data/`. Pode indicar outra pasta c
 ```bash
 cabal run loja-online-stock -- data/exemplo-erros
 ```
-
-Executar a demonstracao completa de forma automatica (os comandos sao lidos de um ficheiro):
-
-```bash
-cabal run -v0 loja-online-stock -- data < docs/demo.txt
-```
-
-> O guiao termina com `guardar`, que regrava `data/produtos.csv` e `data/encomendas.csv`.
-> Para repor os dados originais depois da demonstracao: `git checkout -- data/`.
 
 Correr os testes (69 testes; o programa termina com erro se algum falhar):
 
@@ -155,9 +146,8 @@ TrabalhoPFGT80937/
 │   ├── produtos.csv  encomendas.csv
 │   └── exemplo-erros/          -- ficheiros com erros propositados
 ├── docs/
-│   ├── relatorio.pdf / .md     -- relatorio final
-│   ├── apresentacao.pdf / .md  -- diapositivos de apoio a apresentacao
-│   └── demo.txt                -- guiao de comandos para a demonstracao
+│   ├── relatorio.pdf           -- relatorio final
+│   └── apresentacao.pdf        -- diapositivos de apoio a apresentacao
 ├── loja-online-stock.cabal
 ├── cabal.project
 └── README.md

@@ -106,8 +106,6 @@ Processar eid -> do
 7. `promocao informatica 10`, `relatorio`, `exportar`
 8. `sair` (recusa, há alterações), `guardar`, `sair`
 9. `cabal run loja-online-stock -- data/exemplo-erros`: mostra os avisos de parsing
-
-Versão automática: `cabal run -v0 loja-online-stock -- data < docs/demo.txt`
 </section>
 
 <section class="slide">
@@ -137,18 +135,4 @@ depoisDe (NovaEncomenda "Rita" [ItemEncomenda 104 3]) lojaExemplo
 - `Double` nos preços (alternativa: cêntimos em `Int`); listas em vez de `Data.Map`.
 - Escrita não atómica dos ficheiros; `;` não é permitido nos nomes.
 - Próximos passos: clientes como entidade, histórico de stock, CSV standard/JSON.
-</section>
-
-<section class="slide">
-## Perguntas prováveis do júri (preparação)
-
-- **Porque `Either` e não exceções?** Os erros ficam no tipo da função, o compilador obriga a tratá-los e
-  podem ser comparados nos testes.
-- **Onde está o IO?** Apenas em `Persistencia` e `Main`; tudo o resto é puro.
-- **Porque `foldr` em `devolverStock`?** Aplica uma transformação por item, partindo da lista inicial.
-- **Porque é que a leitura é estrita?** Para fechar o ficheiro antes de o regravar na mesma execução.
-- **Como garantem que um ficheiro não introduz dados inválidos?** `parseProduto` reutiliza `validarProduto`.
-- **Uma promoção altera vendas passadas?** Não. `processarEncomenda` guarda o total em `encValorPago`.
-- **O que acontece se o segundo item de uma encomenda não tiver stock?** `processarItens` (com `foldM`)
-  devolve `Left` e a loja original mantém-se.
 </section>
