@@ -21,7 +21,7 @@ ou introduzir preços e quantidades inválidos.
 # 2. Requisitos
 
 | Área | Funcionalidade |
-|---|---|
+|---|---------------|
 | Catálogo | Listar produtos, procurar por id, filtrar por categoria, adicionar produto (validado e sem ids repetidos) |
 | Stock | Listar produtos com stock baixo, repor stock, abater stock ao pagar, devolver stock ao cancelar |
 | Preços | Aplicar promoções percentuais a uma categoria |
@@ -30,13 +30,7 @@ ou introduzir preços e quantidades inválidos.
 | Ficheiros | Carregar e gravar `produtos.csv` e `encomendas.csv`; exportar `relatorio.txt` |
 | Robustez | Linhas inválidas são reportadas com o número da linha, ignoradas e mantidas no ficheiro ao gravar; erros de IO não terminam a aplicação de forma abrupta |
 
-Ciclo de vida de uma encomenda:
-
-```text
-Pendente --processar--> Paga --enviar--> Enviada
-    |                    |
-    +----cancelar--------+--> Cancelada   (se estava Paga, o stock é devolvido)
-```
+![Ciclo de vida de uma encomenda. Cada seta tem o nome do comando que faz a transição.](ciclo-encomenda.svg){width=100%}
 
 # 3. Modelo
 
