@@ -70,21 +70,7 @@ data Loja = Loja
 
 # 4. Arquitetura
 
-```text
-             +-------------------+        +--------------------+
- terminal -> |   app/Main.hs     | -----> |  Persistencia.hs   | <-> ficheiros .csv / .txt
-             |  (ciclo, IO)      |        |  (IO de ficheiros) |
-             +---------+---------+        +---------+----------+
-                       |                            |
-          ------------ | ---- fronteira IO / puro --|-------------------
-                       v                            v
-                 Comandos.hs  ---------------->  Parsing.hs     Relatorios.hs
-          (interpretar, executar)                 (texto <-> dados) (dados -> texto)
-                       |                            |                 |
-                       +------------> Domain.hs, Stats.hs <-----------+
-                                            |
-                                         Model.hs
-```
+![Módulos e principais dependências. Uma seta indica que um módulo usa outro; as setas duplas são entrada e saída de dados.](arquitetura.svg){width=100%}
 
 | Módulo | Responsabilidade |
 |---|---|
