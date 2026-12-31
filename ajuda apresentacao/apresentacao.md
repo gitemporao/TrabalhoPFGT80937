@@ -27,11 +27,13 @@ data EstadoEncomenda = Pendente | Paga | Enviada | Cancelada
     deriving (Show, Eq, Enum, Bounded)
 
 data Produto   = Produto   { prodId, prodNome, prodCategoria, prodPreco, prodStock }
-data Encomenda = Encomenda { encId, encCliente, encItens :: [ItemEncomenda], encEstado }
+data Encomenda = Encomenda { encId, encCliente, encItens :: [ItemEncomenda], encEstado
+                           , encValorPago :: Maybe Preco }
 data Loja      = Loja      { lojaProdutos :: [Produto], lojaEncomendas :: [Encomenda] }
 ```
 
 - Encomendas guardam **ids e quantidades**, e não cópias dos produtos, para não haver dados duplicados.
+- O **valor pago** é fixado no pagamento: uma promoção posterior não altera a faturação.
 - Erros são **dados**: `ErroLoja` (negócio) e `ErroParsing` + número da linha (ficheiros).
 </section>
 
@@ -81,7 +83,7 @@ parseEnum :: (Show a, Enum a, Bounded a) => String -> String -> Either ErroParsi
 Processar eid -> do
     enc            <- procurarEncomenda eid encs          -- EncomendaNaoEncontrada
     (prods', paga) <- processarEncomenda enc prods         -- EstadoInvalido, StockInsuficiente
-    total          <- totalEncomendaSeguro paga prods
+    total          <- valorEncomenda paga prods
     alterar (Loja prods' (substituirEncomenda paga encs)) ...
 ```
 
@@ -104,16 +106,14 @@ Processar eid -> do
 7. `promocao informatica 10`, `relatorio`, `exportar`
 8. `sair` (recusa, há alterações), `guardar`, `sair`
 9. `cabal run loja-online-stock -- data/exemplo-erros`: mostra os avisos de parsing
-
-Versão automática: `cabal run -v0 loja-online-stock -- data < docs/demo.txt`
 </section>
 
 <section class="slide">
 ## 7. Testes
 
-- **62 testes** em `test/Spec.hs`; `cabal test` falha se algum teste falhar.
+- **69 testes** em `test/Spec.hs`; `cabal test` falha se algum teste falhar.
 - Domínio (Fases 1–2), parsing, operações da Fase 3, comandos, relatórios e ficheiros.
-- Propriedade de ida e volta: `parseProdutos (produtosParaTexto ps) == (ps, [])`.
+- Propriedade de ida e volta: `parseProdutos (produtosParaTexto [] ps) == (ps, [])`.
 - Sessões completas testadas sem terminal:
 
 ```haskell
@@ -135,17 +135,4 @@ depoisDe (NovaEncomenda "Rita" [ItemEncomenda 104 3]) lojaExemplo
 - `Double` nos preços (alternativa: cêntimos em `Int`); listas em vez de `Data.Map`.
 - Escrita não atómica dos ficheiros; `;` não é permitido nos nomes.
 - Próximos passos: clientes como entidade, histórico de stock, CSV standard/JSON.
-</section>
-
-<section class="slide">
-## Perguntas prováveis do júri (preparação)
-
-- **Porque `Either` e não exceções?** Os erros ficam no tipo da função, o compilador obriga a tratá-los e
-  podem ser comparados nos testes.
-- **Onde está o IO?** Apenas em `Persistencia` e `Main`; tudo o resto é puro.
-- **Porque `foldr` em `devolverStock`?** Aplica uma transformação por item, partindo da lista inicial.
-- **Porque é que a leitura é estrita?** Para fechar o ficheiro antes de o regravar na mesma execução.
-- **Como garantem que um ficheiro não introduz dados inválidos?** `parseProduto` reutiliza `validarProduto`.
-- **O que acontece se o segundo item de uma encomenda não tiver stock?** `processarItens` (com `foldM`)
-  devolve `Left` e a loja original mantém-se.
 </section>

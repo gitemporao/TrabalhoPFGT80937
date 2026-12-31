@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" font-family="DejaVu Sans, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#44546a"/></marker></defs>
+<circle cx="22" cy="61" r="8" fill="#44546a"/>
+<path d="M30 61H127" fill="none" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="78" y="51" text-anchor="middle" font-size="14" font-weight="bold" fill="#1f4e79">encomenda</text>
+<rect x="130" y="30" width="170" height="62" rx="31" fill="#fdf3e7" stroke="#b8610b" stroke-width="1.8"/><text x="215" y="58" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d1d1f">Pendente</text><text x="215" y="76" text-anchor="middle" font-size="12" fill="#444">ainda não paga</text>
+<path d="M300 61H437" fill="none" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="368" y="51" text-anchor="middle" font-size="14" font-weight="bold" fill="#1f4e79">processar</text>
+<text x="368" y="87" text-anchor="middle" font-size="12" fill="#555">abate o stock</text>
+<rect x="440" y="30" width="170" height="62" rx="31" fill="#eef4fa" stroke="#1f4e79" stroke-width="1.8"/><text x="525" y="58" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d1d1f">Paga</text><text x="525" y="76" text-anchor="middle" font-size="12" fill="#444">valor pago fixado</text>
+<path d="M610 61H717" fill="none" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="663" y="51" text-anchor="middle" font-size="14" font-weight="bold" fill="#1f4e79">enviar</text>
+<rect x="720" y="30" width="170" height="62" rx="31" fill="#eaf5ec" stroke="#2e7d46" stroke-width="1.8"/><text x="805" y="58" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d1d1f">Enviada</text><text x="805" y="76" text-anchor="middle" font-size="12" fill="#444">estado final</text>
+<path d="M215 92V211H437" fill="none" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="227" y="150" text-anchor="start" font-size="14" font-weight="bold" fill="#1f4e79">cancelar</text>
+<text x="227" y="167" text-anchor="start" font-size="12" fill="#555">sem efeito no stock</text>
+<path d="M525 92V177" fill="none" stroke="#44546a" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="537" y="132" text-anchor="start" font-size="14" font-weight="bold" fill="#1f4e79">cancelar</text>
+<text x="537" y="149" text-anchor="start" font-size="12" fill="#555">devolve o stock</text>
+<rect x="440" y="180" width="170" height="62" rx="31" fill="#f7eaea" stroke="#a33a3a" stroke-width="1.8"/><text x="525" y="208" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d1d1f">Cancelada</text><text x="525" y="226" text-anchor="middle" font-size="12" fill="#444">estado final</text>
+</svg>

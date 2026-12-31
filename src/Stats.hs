@@ -1,7 +1,8 @@
 module Stats where
 
+import Data.Maybe (mapMaybe)
+
 import Model
-import Domain (totalEncomenda)
 
 -- ============================================================================
 -- Funcoes de Ordem Superior (HOF)
@@ -62,13 +63,13 @@ valorInventarioCategoria cat =
 totalUnidadesStock :: [Produto] -> Int
 totalUnidadesStock = foldl (\acc p -> acc + prodStock p) 0
 
--- Faturacao total de encomendas ja pagas ou enviadas
-totalVendasEfetuadas :: [Encomenda] -> [Produto] -> Double
-totalVendasEfetuadas encs prods =
+-- Faturacao total de encomendas ja pagas ou enviadas.
+-- Soma os valores pagos, por isso nao depende dos precos atuais do catalogo
+totalVendasEfetuadas :: [Encomenda] -> Double
+totalVendasEfetuadas =
     foldl (+) 0.0
-    . map (`totalEncomenda` prods)
+    . mapMaybe encValorPago
     . filter (\e -> encEstado e == Paga || encEstado e == Enviada)
-    $ encs
 
 -- Encomendas de um cliente especifico filtradas por estado
 encomendasClienteEstado :: Nome -> EstadoEncomenda -> [Encomenda] -> [Encomenda]

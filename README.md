@@ -11,8 +11,8 @@ ficheiros .csv -> Parsing (validacao) -> nucleo funcional puro -> Relatorios -> 
 
 - **Aluno:** Guilherme Temporao (Al80937)
 - **Repositorio:** <https://github.com/gitemporao/TrabalhoPFGT80937>
-- **Relatorio final:** [`docs/relatorio.pdf`](docs/relatorio.pdf) (fonte em [`docs/relatorio.md`](docs/relatorio.md))
-- **Apoio a apresentacao:** [`docs/apresentacao.pdf`](docs/apresentacao.pdf) e guiao de demonstracao [`docs/demo.txt`](docs/demo.txt)
+- **Relatorio final:** [`docs/relatorio.pdf`](docs/relatorio.pdf)
+- **Apoio a apresentacao:** [`docs/apresentacao.pdf`](docs/apresentacao.pdf)
 
 ---
 
@@ -40,16 +40,7 @@ Por omissao a aplicacao le os dados da pasta `data/`. Pode indicar outra pasta c
 cabal run loja-online-stock -- data/exemplo-erros
 ```
 
-Executar a demonstracao completa de forma automatica (os comandos sao lidos de um ficheiro):
-
-```bash
-cabal run -v0 loja-online-stock -- data < docs/demo.txt
-```
-
-> O guiao termina com `guardar`, que regrava `data/produtos.csv` e `data/encomendas.csv`.
-> Para repor os dados originais depois da demonstracao: `git checkout -- data/`.
-
-Correr os testes (62 testes; o programa termina com erro se algum falhar):
+Correr os testes (69 testes; o programa termina com erro se algum falhar):
 
 ```bash
 cabal test --test-show-details=direct
@@ -64,7 +55,7 @@ cabal repl
 ## 3. Utilizacao
 
 Ao arrancar, a aplicacao carrega `produtos.csv` e `encomendas.csv`, mostra avisos para as linhas invalidas
-(que sao ignoradas, sem impedir a leitura das restantes) e apresenta a linha de comandos `loja>`.
+(que sao ignoradas, sem impedir a leitura das restantes, e mantidas no fim do ficheiro ao `guardar`) e apresenta a linha de comandos `loja>`.
 
 | Comando | Descricao |
 |---|---|
@@ -109,13 +100,17 @@ ignoradas.
 101;Rato Sem Fios;Informatica;25.0;15
 ```
 
-`data/encomendas.csv` — `id;cliente;estado;itens`, com os itens no formato `idProdutoxQuantidade` separados
+`data/encomendas.csv` — `id;cliente;estado;itens;valorPago`, com os itens no formato `idProdutoxQuantidade` separados
 por virgulas:
 
 ```text
-# id;cliente;estado;itens
-1;Joao Silva;Pendente;101x2,102x1
+# id;cliente;estado;itens;valorPago
+1;Joao Silva;Pendente;101x2,102x1;
+2;Maria Santos;Paga;104x2;45.0
 ```
+
+O `valorPago` e fixado no pagamento, por isso promocoes posteriores nao alteram a faturacao. Fica vazio nas
+encomendas pendentes e e obrigatorio nas pagas e enviadas.
 
 A pasta `data/exemplo-erros/` contem ficheiros com erros propositados (preco nao numerico, categoria e estado
 desconhecidos, campos em falta, nome vazio, preco negativo, id repetido, quantidade 0) para demonstrar o
@@ -134,7 +129,7 @@ tratamento seguro dos dados externos.
 | `src/Persistencia.hs` | Leitura e escrita dos ficheiros, com captura de erros de IO | IO |
 | `src/DataFixtures.hs` | Dados de exemplo usados nos testes e no GHCi | Sim |
 | `app/Main.hs` | Ciclo de comandos no terminal (unico ponto de interacao com o utilizador) | IO |
-| `test/Spec.hs` | 62 testes: Fases 1 e 2, parsing, comandos, relatorios e ficheiros | IO |
+| `test/Spec.hs` | 69 testes: Fases 1 e 2, parsing, comandos, relatorios e ficheiros | IO |
 
 Toda a logica esta em funcoes puras; o IO limita-se a `Persistencia` (ficheiros) e `Main` (terminal).
 
@@ -151,9 +146,8 @@ TrabalhoPFGT80937/
 │   ├── produtos.csv  encomendas.csv
 │   └── exemplo-erros/          -- ficheiros com erros propositados
 ├── docs/
-│   ├── relatorio.pdf / .md     -- relatorio final
-│   ├── apresentacao.pdf / .md  -- diapositivos de apoio a apresentacao
-│   └── demo.txt                -- guiao de comandos para a demonstracao
+│   ├── relatorio.pdf           -- relatorio final
+│   └── apresentacao.pdf        -- diapositivos de apoio a apresentacao
 ├── loja-online-stock.cabal
 ├── cabal.project
 └── README.md
